@@ -904,3 +904,11 @@ def data_delete_view(request):
     UsageLog.objects.filter(user=request.user).delete()
     FocusSession.objects.filter(user=request.user).delete()
     return Response({'detail': 'All browsing records and focus sessions have been erased.'})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def deploy_status_view(request):
+    """GET /api/deploy-status/ — protected non-sensitive build/template/static verification."""
+    from .diagnostics import get_deploy_diagnostics
+    return Response(get_deploy_diagnostics())

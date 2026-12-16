@@ -34,4 +34,7 @@ urlpatterns = [
     # ── Privacy & Data Management API ────────────────────────────────────────
     path('api/data/export/',  views.data_export_view,  name='api-data-export'),
     path('api/data/delete/',  views.data_delete_view,  name='api-data-delete'),
+
+    # ── Protected Deployment Diagnostics ─────────────────────────────────────
+    path('api/deploy-status/', views.deploy_status_view, name='api-deploy-status'),
 ]

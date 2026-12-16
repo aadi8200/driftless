@@ -358,5 +358,19 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         self.assertTrue(user_data['has_deep_worker'])
         self.assertTrue(user_data['has_iron_will'])
 
+    def test_deploy_status_endpoint_requires_auth_and_reports_orbit_template(self):
+        from django.conf import settings
+        self.client.force_authenticate(user=None)
+        unauth_res = self.client.get('/api/deploy-status/')
+        self.assertEqual(unauth_res.status_code, 401)
+
+        self.client.force_authenticate(user=self.user)
+        auth_res = self.client.get('/api/deploy-status/')
+        self.assertEqual(auth_res.status_code, 200)
+        self.assertEqual(auth_res.data['auth_template_title'], 'Driftless — Sign In')
+        self.assertTrue(auth_res.data['auth_template_has_hero_video'])
+        self.assertTrue(auth_res.data['hero_video_in_core_static'])
+        self.assertNotIn(settings.SECRET_KEY, str(auth_res.data))
+
 
 
