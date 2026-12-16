@@ -3,7 +3,9 @@ from . import views
 
 urlpatterns = [
     # ── Page routes ──────────────────────────────────────────────────────────
-    path('',            views.auth_page,      name='auth'),
+    path('',            views.landing_page,   name='landing'),
+    path('auth/',       views.auth_page,      name='auth'),
+    path('login/',      views.auth_page,      name='login'),
     path('dashboard/',  views.dashboard_page, name='dashboard'),
 
     # ── Auth API ─────────────────────────────────────────────────────────────

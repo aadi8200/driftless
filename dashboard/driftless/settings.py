@@ -147,5 +147,5 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'Driftle
 # ── Google OAuth / Identity Services ──────────────────────────────────────────
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')
 
-LOGIN_URL = '/'
+LOGIN_URL = '/auth/'
 LOGIN_REDIRECT_URL = '/dashboard/'

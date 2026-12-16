@@ -56,6 +56,14 @@ class SyncRateThrottle(UserRateThrottle):
 # PAGE VIEWS
 # ─────────────────────────────────────────────────────────────────────────────
 
+def landing_page(request):
+    """Serves the public DRIFTLESS landing page with hero video and overview."""
+    if 'next' in request.GET:
+        from urllib.parse import urlencode
+        return redirect(f"/auth/?{urlencode({'next': request.GET['next']})}")
+    return render(request, 'landing.html')
+
+
 def auth_page(request):
     """Serves the unified Login / Sign-Up page."""
     if request.user.is_authenticated:

@@ -372,5 +372,25 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         self.assertTrue(auth_res.data['hero_video_in_core_static'])
         self.assertNotIn(settings.SECRET_KEY, str(auth_res.data))
 
+    def test_landing_and_dedicated_auth_routes(self):
+        from django.test import Client
+        web = Client()
+
+        landing_res = web.get('/')
+        self.assertEqual(landing_res.status_code, 200)
+        landing_html = landing_res.content.decode('utf-8')
+        self.assertIn('driftless-hero.mp4', landing_html)
+        self.assertIn('/auth/', landing_html)
+
+        auth_res = web.get('/auth/')
+        self.assertEqual(auth_res.status_code, 200)
+        auth_html = auth_res.content.decode('utf-8')
+        self.assertIn('Driftless — Sign In', auth_html)
+        self.assertIn('Welcome back', auth_html)
+
+        dash_redirect = web.get('/dashboard/')
+        self.assertEqual(dash_redirect.status_code, 302)
+        self.assertEqual(dash_redirect['Location'], '/auth/?next=/dashboard/')
+
 
 
