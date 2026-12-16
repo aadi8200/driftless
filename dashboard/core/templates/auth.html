@@ -1506,7 +1506,10 @@
 
       const res = await fetch('/api/auth/login/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
         credentials: 'include',
         body: JSON.stringify(body)
       });
@@ -1515,8 +1518,8 @@
 
       localStorage.setItem('driftless_token', data.token);
       localStorage.setItem('driftless_username', data.username);
-      showAlert('loginAlert', `Welcome back, ${data.username}. Redirecting to dashboard...`, false);
-      setTimeout(() => window.location.href = '/dashboard/', 800);
+      showAlert('loginAlert', `Welcome back, ${data.username}. Redirecting...`, false);
+      setTimeout(() => window.location.assign(data.redirect_url || data.redirect || '/dashboard/'), 400);
     } catch(err) {
       showAlert('loginAlert', err.message, true);
       setButtonLoading('loginSubmitBtn', 'loginBtnLabel', 'loginLoader', false);
@@ -1561,7 +1564,10 @@
     try {
       const res = await fetch('/api/auth/register/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
         credentials: 'include',
         body: JSON.stringify({ username, email, password, persona })
       });
@@ -1573,8 +1579,8 @@
 
       localStorage.setItem('driftless_token', data.token);
       localStorage.setItem('driftless_username', data.username);
-      showAlert('signupAlert', 'Account created. Redirecting to dashboard...', false);
-      setTimeout(() => window.location.href = data.redirect || '/dashboard/', 700);
+      showAlert('signupAlert', 'Account created. Continuing setup...', false);
+      setTimeout(() => window.location.assign(data.redirect_url || data.redirect || '/onboarding/'), 400);
     } catch(err) {
       showAlert('signupAlert', err.message, true);
       setButtonLoading('signupSubmitBtn', 'signupBtnLabel', 'signupLoader', false);
@@ -1599,6 +1605,7 @@
 
   async function handleGoogleLogin(payload) {
     clearAlerts();
+    showAlert('loginAlert', 'Verifying your Google account...', false);
     try {
       const res = await fetch('/api/auth/google/', {
         method: 'POST',
@@ -1614,8 +1621,8 @@
 
       if (data.token) localStorage.setItem('driftless_token', data.token);
       if (data.username) localStorage.setItem('driftless_username', data.username);
-      showAlert('loginAlert', `Signed in as ${data.username}. Redirecting...`, false);
-      setTimeout(() => window.location.href = data.redirect_url || data.redirect || '/dashboard/', 500);
+      showAlert('loginAlert', `Signed in as ${data.name || data.username}. Redirecting...`, false);
+      window.location.assign(data.redirect_url || data.redirect || '/dashboard/');
     } catch(err) {
       showAlert('loginAlert', err.message, true);
       showAlert('googleDemoAlert', err.message, true);

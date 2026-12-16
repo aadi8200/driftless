@@ -36,6 +36,7 @@ class Command(BaseCommand):
         # Profile
         profile, _ = UserProfile.objects.get_or_create(user=user)
         profile.persona = 'student'
+        profile.onboarding_completed = True
         profile.save()
 
         # Clear existing logs & limits for clean seed

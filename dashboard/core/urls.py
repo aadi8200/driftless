@@ -3,17 +3,19 @@ from . import views
 
 urlpatterns = [
     # ── Page routes ──────────────────────────────────────────────────────────
-    path('',            views.landing_page,   name='landing'),
-    path('auth/',       views.auth_page,      name='auth'),
-    path('login/',      views.auth_page,      name='login'),
-    path('dashboard/',  views.dashboard_page, name='dashboard'),
+    path('',            views.landing_page,    name='landing'),
+    path('auth/',       views.auth_page,       name='auth'),
+    path('login/',      views.auth_page,       name='login'),
+    path('onboarding/', views.onboarding_page, name='onboarding'),
+    path('dashboard/',  views.dashboard_page,  name='dashboard'),
 
     # ── Auth API ─────────────────────────────────────────────────────────────
     path('api/auth/register/',          views.register_view,          name='api-register'),
     path('api/auth/login/',             views.login_view,             name='api-login'),
     path('api/auth/logout/',            views.logout_view,            name='api-logout'),
     path('api/auth/regenerate-token/',  views.regenerate_token_view,  name='api-regenerate-token'),
-    path('api/auth/google/',            views.google_auth_view,        name='api-google-auth'),
+    path('api/auth/google/',            views.google_auth_view,       name='api-google-auth'),
+    path('api/onboarding/',             views.onboarding_submit_view, name='api-onboarding'),
 
     # ── Usage & Analytics API ────────────────────────────────────────────────
     path('api/usage/',     views.usage_log_view, name='api-usage'),

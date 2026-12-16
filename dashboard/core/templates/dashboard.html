@@ -616,15 +616,27 @@
       </div>
     </div>
 
-    <!-- User Profile Card -->
-    <div class="px-4 pt-3.5 pb-2 flex-shrink-0">
-      <div class="sidebar-user-badge flex items-center gap-2.5 rounded-xl px-3 py-2 border" style="background:var(--surface-muted); border-color:var(--border);">
-        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-             style="background:var(--pill-active-bg); color:var(--pill-active-fg);" id="userInitial">{{ username|first|upper }}</div>
+    <!-- User Profile & Extension Sync Token Card -->
+    <div class="px-4 pt-3.5 pb-2.5 flex-shrink-0 space-y-2">
+      <div class="sidebar-user-badge flex items-center gap-2.5 rounded-xl px-3 py-2.5 border" style="background:var(--surface-muted); border-color:var(--border);">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+             style="background:var(--pill-active-bg); color:var(--pill-active-fg);" id="userInitial">{{ display_name|default:username|first|upper }}</div>
         <div class="min-w-0">
-          <div class="text-xs font-bold truncate" style="color:var(--ink);" id="sidebarUsername">{{ username }}</div>
-          <div class="font-medium capitalize" style="font-size:10.5px; color:var(--ink-subtle);">Persona: <span class="font-semibold" style="color:var(--ink);">{{ persona|default:"Student" }}</span></div>
+          <div class="text-xs font-bold truncate" style="color:var(--ink);" id="sidebarUsername">{{ display_name|default:username }}</div>
+          <div class="font-medium capitalize" style="font-size:10.5px; color:var(--ink-subtle);">Persona: <span class="font-semibold" style="color:var(--ink);" id="sidebarPersonaLabel">{{ persona|default:"Student" }}</span></div>
         </div>
+      </div>
+
+      <div class="rounded-xl px-3 py-2 border" style="background:var(--surface-muted); border-color:var(--border);">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="uppercase font-bold tracking-wider" style="font-size:9px; color:var(--ink-subtle);">Extension Sync Token</span>
+          <button type="button" id="sidebarCopyTokenBtn" onclick="copyApiToken(this)"
+                  class="px-2 py-0.5 rounded-md text-[10px] font-bold transition whitespace-nowrap flex-shrink-0"
+                  style="background:var(--pill-active-bg); color:var(--pill-active-fg);">
+            Copy Token
+          </button>
+        </div>
+        <div class="font-mono text-[11px] font-semibold truncate" style="color:var(--ink-muted);">{{ api_token|slice:":10" }}••••••••••••</div>
       </div>
     </div>
 
@@ -747,11 +759,12 @@
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
-        <!-- Live vs Demo Toggle -->
-        <div class="data-toggle-switch" id="dataModeSwitcher" role="group" aria-label="Data mode toggle">
-          <button type="button" class="data-toggle-option active" data-mode="demo" onclick="setDataMode('demo')">Demo Data</button>
-          <button type="button" class="data-toggle-option" data-mode="live" onclick="setDataMode('live')">Live Data</button>
-        </div>
+        <!-- Live Workspace Status + Refresh -->
+        <button type="button" id="refreshLiveBtn" onclick="loadData()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-[34px] rounded-[10px] border text-xs font-semibold transition flex-shrink-0" style="background:var(--surface-muted); border-color:var(--border); color:var(--ink);" title="Refresh live data">
+          <span class="w-2 h-2 rounded-full" style="background:var(--prod);"></span>
+          <span class="hidden sm:inline">Live Data</span>
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
 
         <!-- Theme Toggle Button -->
         <button id="dashThemeToggle" class="theme-toggle-btn" aria-label="Toggle light or dark theme" title="Toggle theme">
@@ -785,12 +798,17 @@
           </button>
         </div>
 
-        <div class="mb-4 px-3 py-2 rounded-xl border flex items-center gap-2.5" style="background:var(--surface-muted); border-color:var(--border);">
-          <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">{{ username|first|upper }}</div>
-          <div class="min-w-0">
-            <div class="text-xs font-bold truncate" style="color:var(--ink);">{{ username }}</div>
-            <div class="text-[10.5px] capitalize" style="color:var(--ink-subtle);">Persona: {{ persona|default:"Student" }}</div>
+        <div class="mb-4 px-3 py-2.5 rounded-xl border space-y-2" style="background:var(--surface-muted); border-color:var(--border);">
+          <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">{{ display_name|default:username|first|upper }}</div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate" style="color:var(--ink);">{{ display_name|default:username }}</div>
+              <div class="text-[10.5px] capitalize" style="color:var(--ink-subtle);">Persona: {{ persona|default:"Student" }}</div>
+            </div>
           </div>
+          <button type="button" onclick="copyApiToken(this)" class="w-full py-1.5 rounded-lg text-[11px] font-bold transition" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">
+            Copy Extension Sync Token
+          </button>
         </div>
 
         <nav class="space-y-1 flex-1">
@@ -828,7 +846,7 @@
                 <span id="heroStreakPill">0 Days Streak Active</span>
               </div>
               <h1 class="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight" style="color:var(--ink);" id="greetingText">
-                Good morning, {{ username }}
+                Good morning, {{ display_name|default:username }}
               </h1>
               <p class="text-xs sm:text-sm mt-1 leading-relaxed" style="color:var(--ink-subtle);">
                 Stay consistent and protect your attention today. Monitor your browsing limits and daily focus targets below.
@@ -1017,8 +1035,8 @@
               <div class="flex items-center gap-2 mb-3">
                 <input type="text" id="tokenField" readonly value="{{ api_token|slice:':8' }}••••••••••••••••••••••••••••••••"
                        class="flex-1 border rounded-xl px-3 py-2 text-xs font-mono font-semibold select-all" />
-                <button type="button" id="copyTokenBtn" onclick="copyApiToken()" class="px-3.5 py-2 text-xs font-semibold rounded-[10px] transition flex-shrink-0" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">
-                  Copy
+                <button type="button" id="copyTokenBtn" onclick="copyApiToken(this)" class="px-3.5 py-2 text-xs font-semibold rounded-[10px] transition flex-shrink-0" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">
+                  Copy Token
                 </button>
               </div>
 
@@ -1362,7 +1380,7 @@
   <script>
     const API_TOKEN = '{{ api_token }}';
     const USERNAME  = '{{ username }}';
-    let currentDataMode = 'demo';
+    const DISPLAY_NAME = '{{ display_name|default:username|escapejs }}';
     let chartInstance = null;
     let currentChartType = 'bar';
     let cachedSummary = null;
@@ -1370,7 +1388,7 @@
     // Greeting helper (clean text, zero emojis)
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-    document.getElementById('greetingText').textContent = `${greeting}, ${USERNAME}`;
+    document.getElementById('greetingText').textContent = `${greeting}, ${DISPLAY_NAME}`;
     document.getElementById('headerDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
 
     // ── Tab Switching ──────────────────────────────────────────────────────────
@@ -1393,16 +1411,6 @@
 
     function toggleMobileSidebar() {
       document.getElementById('mobile-sidebar-overlay').classList.toggle('hidden');
-    }
-
-    // ── Data Mode Switcher ───────────────────────────────────────────────────
-    function setDataMode(mode) {
-      currentDataMode = mode;
-      document.querySelectorAll('#dataModeSwitcher .data-toggle-option').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.mode === mode);
-      });
-      renderGamification(mode === 'demo');
-      loadData();
     }
 
     // ── Live State Banner & Loading Skeleton Helper ──────────────────────────
@@ -1469,7 +1477,6 @@
         textEl.textContent = detailText || 'Unable to fetch live usage data. Real account metrics are temporarily unavailable.';
         actionsEl.innerHTML = `
           <button type="button" onclick="loadData()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition" style="background:var(--card); border-color:var(--border); color:var(--ink);">Retry</button>
-          <button type="button" onclick="setDataMode('demo')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">View Demo Data</button>
         `;
       } else if (state === 'stale' || state === 'empty') {
         banner.style.background = 'var(--soc-light)';
@@ -1483,147 +1490,46 @@
       }
     }
 
-    // ── Data Loader (Strict Demo vs Live Separation) ─────────────────────────
+    // ── Live Data Loader (Live User Account Only) ────────────────────────────
     async function loadData() {
-      if (currentDataMode === 'live') {
-        setLiveStateBanner('loading', 'Syncing live analytics from server...');
-        try {
-          const res = await fetch('/api/summary/', {
-            headers: { 'Authorization': 'Token ' + API_TOKEN }
-          });
-          if (!res.ok) throw new Error(`Server returned HTTP ${res.status}`);
-          const data = await res.json();
-          cachedSummary = data;
-          renderDashboard(data, false);
-
-          const stats = data.stats || {};
-          const weeklySecs = (data.weekly || []).reduce((acc, d) => acc + (d.total_seconds || 0), 0);
-          if ((stats.today_total_seconds || 0) === 0 && weeklySecs === 0) {
-            if ((stats.data_days_count || 0) > 0) {
-              setLiveStateBanner('stale', 'Stale sync detected — no activity logged in the last 7 days. Open Chrome with your linked Driftless extension to sync today.');
-            } else {
-              setLiveStateBanner('empty', 'Live account ready — no browsing data recorded yet. Paste your Extension Token into Driftless for Chrome to begin tracking.');
-            }
-            setSidebarSyncStatus('Awaiting Extension Sync', 'warn');
-          } else {
-            setLiveStateBanner('hidden');
-            setSidebarSyncStatus('Live Sync Active', 'ok');
-          }
-        } catch (e) {
-          console.error('Live data fetch error:', e);
-          cachedSummary = null;
-          renderDashboard({
-            stats: { focus_efficiency: 0, productive_seconds: 0, today_total_seconds: 0, streak: 0, today_sessions_count: 0, longest_session_minutes: 0, data_days_count: 0 },
-            weekly: [],
-            daily: [],
-            grove: { days: [], total_grown: 0, current_streak: 0 },
-            distractions: [],
-            settings: {},
-            user: { username: USERNAME }
-          }, false);
-          setLiveStateBanner('error', 'Could not load Live Data from the backend. Demo values are never shown in Live mode.');
-          setSidebarSyncStatus('Live Sync Unavailable', 'error');
-        }
-      } else {
-        setLiveStateBanner('hidden');
-        setSidebarSyncStatus('Demo Preview Mode', 'ok');
-        loadDemoFallback();
-      }
-    }
-
-    async function loadDemoFallback() {
-      const today = new Date().toISOString().slice(0, 10);
-
-      const demoGroveDays = [];
-      let demoTotalGrown = 0;
-      for (let i = 29; i >= 0; i--) {
-        const dStr = getDateOffset(-i);
-        const dObj = new Date();
-        dObj.setDate(dObj.getDate() - i);
-        const dayFormatted = dObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-        let status = 'empty';
-        if (i < 14) {
-          status = 'grown';
-          demoTotalGrown++;
-        } else if (i === 14) {
-          status = 'withered';
-        } else if (i < 20) {
-          status = 'grown';
-          demoTotalGrown++;
-        }
-
-        demoGroveDays.push({
-          date: dStr,
-          status: status,
-          formatted_date: dayFormatted,
-          day_num: dObj.getDate()
+      setLiveStateBanner('loading', 'Syncing live analytics from server...');
+      try {
+        const res = await fetch('/api/summary/', {
+          headers: { 'Authorization': 'Token ' + API_TOKEN }
         });
-      }
+        if (!res.ok) throw new Error(`Server returned HTTP ${res.status}`);
+        const data = await res.json();
+        cachedSummary = data;
+        renderDashboard(data);
 
-      const demoPayload = {
-        weekly: [
-          { date: getDateOffset(-6), total_seconds: 35400, productive_seconds: 25200, distracting_seconds: 10200, others_seconds: 0 },
-          { date: getDateOffset(-5), total_seconds: 36900, productive_seconds: 27000, distracting_seconds: 9900, others_seconds: 0 },
-          { date: getDateOffset(-4), total_seconds: 37200, productive_seconds: 28800, distracting_seconds: 8400, others_seconds: 0 },
-          { date: getDateOffset(-3), total_seconds: 34800, productive_seconds: 25200, distracting_seconds: 9600, others_seconds: 0 },
-          { date: getDateOffset(-2), total_seconds: 36600, productive_seconds: 27000, distracting_seconds: 9600, others_seconds: 0 },
-          { date: getDateOffset(-1), total_seconds: 37500, productive_seconds: 28200, distracting_seconds: 9300, others_seconds: 0 },
-          { date: today,             total_seconds: 34500, productive_seconds: 25500, distracting_seconds: 9000, others_seconds: 0 },
-        ],
-        daily: [
-          { website_url: 'github.com', total_seconds: 5400, category: 'Productive sites' },
-          { website_url: 'leetcode.com', total_seconds: 3600, category: 'Productive sites' },
-          { website_url: 'docs.google.com', total_seconds: 3000, category: 'Productive sites' },
-          { website_url: 'instagram.com', total_seconds: 2100, category: 'Distracting sites' },
-          { website_url: 'youtube.com', total_seconds: 2100, category: 'Distracting sites' },
-        ],
-        stats: {
-          today_total_seconds: 16200,
-          productive_seconds: 12000,
-          distracting_seconds: 4200,
-          others_seconds: 0,
-          focus_efficiency: 74,
-          streak: 14,
-          today_sessions_count: 2,
-          longest_session_minutes: 45,
-          data_days_count: 14,
-        },
-        grove: {
-          days: demoGroveDays,
-          total_grown: demoTotalGrown,
-          current_streak: 14
-        },
-        distractions: [
-          { website_url: 'instagram.com', category: 'Distracting sites', used_minutes: 35, limit_minutes: 45, percentage: 78, enabled: true },
-          { website_url: 'youtube.com', category: 'Distracting sites', used_minutes: 35, limit_minutes: 60, percentage: 58, enabled: true },
-          { website_url: 'reddit.com', category: 'Distracting sites', used_minutes: 15, limit_minutes: 30, percentage: 50, enabled: true },
-        ],
-        settings: {
-          focus_mode_active: false,
-          daily_limit_minutes: 45,
-          focus_goal_minutes: 180,
-          streak_days: 14,
-          require_challenge: false,
-          blocked_sites: 'instagram.com\nyoutube.com\nreddit.com\nx.com',
-          allowed_sites: 'github.com\nleetcode.com\ndocs.google.com',
-          schedule_enabled: false,
-          schedule_start: '20:00',
-          schedule_end: '22:30',
-        },
-        user: {
-          username: USERNAME || 'Alex',
-          persona: '{{ persona|default:"student" }}',
-          level: 5,
-          xp: 80,
-          xp_progress: 80,
-          has_zen_master: true,
-          has_deep_worker: true,
-          has_iron_will: true
+        const stats = data.stats || {};
+        const weeklySecs = (data.weekly || []).reduce((acc, d) => acc + (d.total_seconds || 0), 0);
+        if ((stats.today_total_seconds || 0) === 0 && weeklySecs === 0) {
+          if ((stats.data_days_count || 0) > 0) {
+            setLiveStateBanner('stale', 'No activity synced in the last 7 days. Open Chrome with your paired Driftless extension to sync today.');
+          } else {
+            setLiveStateBanner('empty', 'Workspace ready — copy your Extension Sync Token from the sidebar and paste it into the Driftless Chrome extension to begin live tracking.');
+          }
+          setSidebarSyncStatus('Awaiting Extension Sync', 'warn');
+        } else {
+          setLiveStateBanner('hidden');
+          setSidebarSyncStatus('Live Sync Active', 'ok');
         }
-      };
-      cachedSummary = demoPayload;
-      renderDashboard(demoPayload, true);
+      } catch (e) {
+        console.error('Live data fetch error:', e);
+        cachedSummary = null;
+        renderDashboard({
+          stats: { focus_efficiency: 0, productive_seconds: 0, today_total_seconds: 0, streak: 0, today_sessions_count: 0, longest_session_minutes: 0, data_days_count: 0 },
+          weekly: [],
+          daily: [],
+          grove: { days: [], total_grown: 0, current_streak: 0 },
+          distractions: [],
+          settings: {},
+          user: { username: USERNAME, name: DISPLAY_NAME, persona: '{{ persona|default:"student" }}', level: {{ level|default:1 }}, xp_progress: {{ xp_progress|default:0 }} }
+        });
+        setLiveStateBanner('error', 'Could not load Live Data from the backend. Please retry.');
+        setSidebarSyncStatus('Live Sync Unavailable', 'error');
+      }
     }
 
     function getDateOffset(days) {
@@ -1716,8 +1622,8 @@
       saveStoredTodos(todos);
     }
 
-    // ── Dynamic Sidebar Gamification Renderer (ORBIT / Lucide Icons) ─────────
-    function renderGamification(isDemo, userData) {
+    // ── Dynamic Sidebar Gamification Renderer (Live User Progress Only) ────────
+    function renderGamification(userData) {
       const lvlEl = document.getElementById('sidebarUserLevel');
       const rankEl = document.getElementById('sidebarUserRank');
       const xpRatioEl = document.getElementById('sidebarXpRatio');
@@ -1725,86 +1631,74 @@
       const badgesCountEl = document.getElementById('sidebarBadgesCount');
       const badgesGridEl = document.getElementById('sidebarBadgesGrid');
 
-      if (isDemo) {
-        if (lvlEl) lvlEl.textContent = 'LVL 5';
-        if (rankEl) rankEl.textContent = 'Focus Adept';
-        if (xpRatioEl) xpRatioEl.textContent = '80% XP';
-        if (xpBarEl) {
-          xpBarEl.style.width = '80%';
-          xpBarEl.style.background = 'var(--prod)';
-        }
-        if (badgesCountEl) {
-          badgesCountEl.textContent = '3 Unlocked';
-          badgesCountEl.style.background = 'var(--prod-light)';
-          badgesCountEl.style.color = 'var(--prod)';
-        }
-        if (badgesGridEl) {
-          badgesGridEl.innerHTML = `
-            <div class="milestone-badge badge-amber" title="Zen Master: 10-Day Focus Streak Maintained">
-              <div class="milestone-icon" aria-hidden="true">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-              </div>
-              <div class="badge-title">Zen Master</div>
-              <div class="badge-desc">10d Streak</div>
-            </div>
+      const u = userData || {};
+      const lvl = Number(u.level || 1);
+      const xpPct = Math.max(0, Math.min(100, Number(u.xp_progress || 0)));
+      const hasZen = !!u.has_zen_master;
+      const hasDeep = !!u.has_deep_worker;
+      const hasIron = !!u.has_iron_will;
+      const unlockedCount = (hasZen ? 1 : 0) + (hasDeep ? 1 : 0) + (hasIron ? 1 : 0);
 
-            <div class="milestone-badge badge-indigo" title="Deep Worker: 2+ Hours of Undistracted Focus">
-              <div class="milestone-icon" aria-hidden="true">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54"/></svg>
-              </div>
-              <div class="badge-title">Deep Worker</div>
-              <div class="badge-desc">2h Focus</div>
-            </div>
+      if (lvlEl) lvlEl.textContent = `LVL ${lvl}`;
+      if (rankEl) rankEl.textContent = lvl >= 5 ? 'Focus Adept' : (lvl >= 3 ? 'Focused Builder' : 'Novice');
+      if (xpRatioEl) xpRatioEl.textContent = `${xpPct}% XP`;
+      if (xpBarEl) {
+        xpBarEl.style.width = `${xpPct}%`;
+        xpBarEl.style.background = 'var(--prod)';
+      }
+      if (badgesCountEl) {
+        badgesCountEl.textContent = `${unlockedCount} Unlocked`;
+        badgesCountEl.style.background = unlockedCount > 0 ? 'var(--prod-light)' : 'var(--surface-muted)';
+        badgesCountEl.style.color = unlockedCount > 0 ? 'var(--prod)' : 'var(--ink-subtle)';
+      }
 
-            <div class="milestone-badge badge-emerald" title="Iron Will: Protected Against Distracting Sites">
-              <div class="milestone-icon" aria-hidden="true">
-                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-              </div>
-              <div class="badge-title">Iron Will</div>
-              <div class="badge-desc">Site Shield</div>
-            </div>
-          `;
-        }
-      } else {
-        // LIVE DATA: Fresh baseline state (LVL 1 Novice, 0% XP progress, 0 Unlocked locked silhouettes)
-        if (lvlEl) lvlEl.textContent = 'LVL 1';
-        if (rankEl) rankEl.textContent = 'Novice';
-        if (xpRatioEl) xpRatioEl.textContent = '0% XP';
-        if (xpBarEl) xpBarEl.style.width = '0%';
-        if (badgesCountEl) {
-          badgesCountEl.textContent = '0 Unlocked';
-          badgesCountEl.style.background = 'var(--surface-muted)';
-          badgesCountEl.style.color = 'var(--ink-subtle)';
-        }
-        if (badgesGridEl) {
-          const lockSvg = `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
-          badgesGridEl.innerHTML = `
-            <div class="milestone-badge badge-locked" title="Locked: Maintain a 10-day focus streak to unlock Zen Master">
-              <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
-              <div class="badge-title" style="color:var(--ink-subtle);">Locked</div>
-              <div class="badge-desc">10d Streak</div>
-            </div>
-
-            <div class="milestone-badge badge-locked" title="Locked: Complete 2+ hours of deep work to unlock Deep Worker">
-              <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
-              <div class="badge-title" style="color:var(--ink-subtle);">Locked</div>
-              <div class="badge-desc">2h Focus</div>
-            </div>
-
-            <div class="milestone-badge badge-locked" title="Locked: Defend against distracting sites to unlock Iron Will">
-              <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
-              <div class="badge-title" style="color:var(--ink-subtle);">Locked</div>
-              <div class="badge-desc">Site Shield</div>
-            </div>
-          `;
-        }
+      if (badgesGridEl) {
+        const lockSvg = `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+        const zenCard = hasZen
+          ? `<div class="milestone-badge badge-amber" title="Zen Master: 10-Day Focus Streak Maintained">
+               <div class="milestone-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></div>
+               <div class="badge-title">Zen Master</div><div class="badge-desc">10d Streak</div>
+             </div>`
+          : `<div class="milestone-badge badge-locked" title="Locked: Maintain a 10-day focus streak to unlock Zen Master">
+               <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
+               <div class="badge-title" style="color:var(--ink-subtle);">Locked</div><div class="badge-desc">10d Streak</div>
+             </div>`;
+        const deepCard = hasDeep
+          ? `<div class="milestone-badge badge-indigo" title="Deep Worker: 2+ Hours of Undistracted Focus">
+               <div class="milestone-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54"/></svg></div>
+               <div class="badge-title">Deep Worker</div><div class="badge-desc">2h Focus</div>
+             </div>`
+          : `<div class="milestone-badge badge-locked" title="Locked: Complete 2+ hours of deep work to unlock Deep Worker">
+               <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
+               <div class="badge-title" style="color:var(--ink-subtle);">Locked</div><div class="badge-desc">2h Focus</div>
+             </div>`;
+        const ironCard = hasIron
+          ? `<div class="milestone-badge badge-emerald" title="Iron Will: Protected Against Distracting Sites">
+               <div class="milestone-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+               <div class="badge-title">Iron Will</div><div class="badge-desc">Site Shield</div>
+             </div>`
+          : `<div class="milestone-badge badge-locked" title="Locked: Defend against distracting sites to unlock Iron Will">
+               <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
+               <div class="badge-title" style="color:var(--ink-subtle);">Locked</div><div class="badge-desc">Site Shield</div>
+             </div>`;
+        badgesGridEl.innerHTML = zenCard + deepCard + ironCard;
       }
     }
 
     // ── Render Dashboard Metrics ─────────────────────────────────────────────
-    function renderDashboard(data, isDemo) {
+    function renderDashboard(data) {
       const stats = data.stats || {};
       const settings = data.settings || {};
+
+      if (data.user) {
+        const liveName = data.user.name || data.user.username || DISPLAY_NAME;
+        const sideUser = document.getElementById('sidebarUsername');
+        const sidePersona = document.getElementById('sidebarPersonaLabel');
+        const greetEl = document.getElementById('greetingText');
+        if (sideUser) sideUser.textContent = liveName;
+        if (sidePersona && data.user.persona) sidePersona.textContent = data.user.persona;
+        if (greetEl) greetEl.textContent = `${greeting}, ${liveName}`;
+      }
 
       const streak = settings.streak_days !== undefined ? settings.streak_days : (stats.streak || 0);
       const streakLabel = `${streak} Day${streak === 1 ? '' : 's'}`;
@@ -1856,7 +1750,7 @@
         personaSelect.value = data.user.persona.toLowerCase();
       }
 
-      renderGamification(isDemo, data.user);
+      renderGamification(data.user);
       renderGrove(data.grove, streak);
 
       // Schedule Settings
@@ -1869,7 +1763,7 @@
       updateSchedulePreview(!!settings.schedule_enabled, settings.schedule_start || '20:00', settings.schedule_end || '22:30');
 
       renderChart(data.weekly || []);
-      renderInsights(data.weekly || [], stats.data_days_count || (isDemo ? 14 : 0));
+      renderInsights(data.weekly || [], stats.data_days_count || 0);
       renderDistractions(data.distractions || []);
       renderDetailedLogs(data.daily || []);
     }
@@ -2345,12 +2239,23 @@
     }
 
     // ── Token Security ───────────────────────────────────────────────────────
-    function copyApiToken() {
-      navigator.clipboard.writeText(API_TOKEN).then(() => {
-        const btn = document.getElementById('copyTokenBtn');
-        btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
-      });
+    function copyApiToken(triggerEl) {
+      const btn = triggerEl || document.getElementById('copyTokenBtn');
+      const prevLabel = btn ? btn.textContent : '';
+      const done = () => {
+        if (!btn) return;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = prevLabel || 'Copy'; }, 2000);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(API_TOKEN).then(done).catch(() => {
+          const inp = document.getElementById('tokenPreview');
+          if (inp) { inp.select(); document.execCommand('copy'); done(); }
+        });
+      } else {
+        const inp = document.getElementById('tokenPreview');
+        if (inp) { inp.select(); document.execCommand('copy'); done(); }
+      }
     }
 
     async function regenerateToken() {
@@ -2518,9 +2423,15 @@
       });
     })();
 
-    // Initial boot
+    // Initial boot (Live Data only)
     renderTodos();
-    renderGamification(currentDataMode === 'demo');
+    renderGamification({
+      level: {{ level|default:1 }},
+      xp_progress: {{ xp_progress|default:0 }},
+      has_zen_master: {{ has_zen_master|yesno:"true,false" }},
+      has_deep_worker: {{ has_deep_worker|yesno:"true,false" }},
+      has_iron_will: {{ has_iron_will|yesno:"true,false" }}
+    });
     loadData();
   </script>
 </body>

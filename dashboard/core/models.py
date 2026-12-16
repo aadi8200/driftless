@@ -19,10 +19,11 @@ class UserProfile(models.Model):
     Extends the built-in User with phone number, persona, and gamification level & badges.
     Persona presets adjust default limits and domain categories.
     """
-    user        = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
-    phone       = models.CharField(max_length=32, blank=True, default='')
-    persona     = models.CharField(max_length=20, choices=PERSONA_CHOICES, default='student')
-    is_verified = models.BooleanField(default=True)  # True by default so existing users are never locked out
+    user                 = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    phone                = models.CharField(max_length=32, blank=True, default='')
+    persona              = models.CharField(max_length=20, choices=PERSONA_CHOICES, default='student')
+    is_verified          = models.BooleanField(default=True)  # True by default so existing users are never locked out
+    onboarding_completed = models.BooleanField(default=False)
 
     # Gamification: Level, XP & Badges
     xp              = models.IntegerField(default=0)

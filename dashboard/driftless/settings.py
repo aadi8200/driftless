@@ -102,6 +102,7 @@ REST_FRAMEWORK = {
 
 # ── HTTPS & Reverse Proxy / Tunnel Support ─────────────────────────────────────
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin-allow-popups'
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'False').lower() in ('true', '1')
@@ -109,24 +110,26 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
 
 # ── CSRF Trusted Origins ──────────────────────────────────────────────────────
+DEFAULT_CSRF_ORIGINS = [
+    'https://*.ngrok-free.app',
+    'https://*.ngrok.io',
+    'https://*.loca.lt',
+    'https://*.loclx.io',
+    'https://*.trycloudflare.com',
+    'https://*.pythonanywhere.com',
+    'https://*.onrender.com',
+    'https://driftless-g5cb.onrender.com',
+    'http://127.0.0.1:8000',
+    'http://localhost:8000',
+    'http://localhost',
+    'http://127.0.0.1',
+]
 csrf_env = os.getenv('CSRF_TRUSTED_ORIGINS', '')
 if csrf_env:
-    CSRF_TRUSTED_ORIGINS = [o.strip() for o in csrf_env.split(',') if o.strip()]
+    env_origins = [o.strip() for o in csrf_env.split(',') if o.strip()]
+    CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(env_origins + DEFAULT_CSRF_ORIGINS))
 else:
-    CSRF_TRUSTED_ORIGINS = [
-        'https://*.ngrok-free.app',
-        'https://*.ngrok.io',
-        'https://*.loca.lt',
-        'https://*.loclx.io',
-        'https://*.trycloudflare.com',
-        'https://*.pythonanywhere.com',
-        'https://*.onrender.com',
-        'https://driftless-g5cb.onrender.com',
-        'http://127.0.0.1:8000',
-        'http://localhost:8000',
-        'http://localhost',
-        'http://127.0.0.1',
-    ]
+    CSRF_TRUSTED_ORIGINS = DEFAULT_CSRF_ORIGINS
 
 # ── CORS — allow Chrome extensions and remote sharing ─────────────────────────
 CORS_ALLOW_ALL_ORIGINS = True

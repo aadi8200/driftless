@@ -26,6 +26,7 @@ from .models import (
     UsageLog,
     UserSettings,
     UserProfile,
+    PERSONA_CHOICES,
     SiteLimit,
     CategoryOverride,
     FocusSession,
@@ -69,7 +70,8 @@ def landing_page(request):
 def auth_page(request):
     """Serves the unified Login / Sign-Up page."""
     if request.user.is_authenticated:
-        return redirect('/dashboard/')
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        return redirect('/dashboard/' if profile.onboarding_completed else '/onboarding/')
     client_id = getattr(settings, 'GOOGLE_CLIENT_ID', '') or os.environ.get('GOOGLE_CLIENT_ID', '')
     return render(request, 'auth.html', {
         'google_client_id': client_id,
@@ -77,16 +79,85 @@ def auth_page(request):
     })
 
 
+ONBOARDING_PERSONA_CARDS = [
+    ('student',      'Student',                 'Academic study portals, Shorts/Reels guard, and evening focus blocks'),
+    ('professional', 'Work Professional',       'Deep-work dev, docs, and office productivity tools protected'),
+    ('influencer',   'Social Media Influencer', 'Balances publishing platforms against passive scroll budgets'),
+    ('creator',      'Creator',                 'Keeps studio, editing, and research tabs open during work hours'),
+    ('other',        'Other',                   'Clean balanced baseline customizable for any workflow'),
+]
+
+
+@login_required
+def onboarding_page(request):
+    """First-time user onboarding page to confirm Name and Persona."""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    if profile.onboarding_completed:
+        return redirect('/dashboard/')
+
+    full_name = (request.user.get_full_name() or request.user.first_name or request.user.username).strip()
+    return render(request, 'onboarding.html', {
+        'full_name': full_name,
+        'email': request.user.email,
+        'current_persona': profile.persona or 'student',
+        'persona_choices': ONBOARDING_PERSONA_CARDS,
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def onboarding_submit_view(request):
+    """POST /api/onboarding/ — saves display name + persona and completes onboarding."""
+    display_name = (request.data.get('name') or request.data.get('full_name') or '').strip()
+    if not display_name:
+        return Response({'ok': False, 'error': 'Please enter your display name.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    raw_persona = (request.data.get('persona') or 'student').strip().lower()
+    alias_map = {
+        'pro': 'professional',
+        'work professional': 'professional',
+        'social media influencer': 'influencer',
+    }
+    persona = alias_map.get(raw_persona, raw_persona)
+    valid_personas = dict(PERSONA_CHOICES)
+    if persona not in valid_personas:
+        return Response({'ok': False, 'error': 'Please choose a valid persona option.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    name_parts = display_name.split(' ', 1)
+    request.user.first_name = name_parts[0][:150]
+    request.user.last_name = name_parts[1][:150] if len(name_parts) > 1 else ''
+    request.user.save(update_fields=['first_name', 'last_name'])
+
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    profile.persona = persona
+    profile.onboarding_completed = True
+    profile.save(update_fields=['persona', 'onboarding_completed'])
+
+    UserSettings.objects.get_or_create(user=request.user)
+    apply_persona_defaults(request.user, persona, keep_user_sites=True)
+
+    return Response({
+        'ok': True,
+        'redirect': '/dashboard/',
+        'redirect_url': '/dashboard/',
+        'name': display_name,
+        'persona': persona,
+    }, status=status.HTTP_200_OK)
+
+
 @login_required
 def dashboard_page(request):
-    """Serves the analytics dashboard (requires session login)."""
+    """Serves the analytics dashboard (requires session login & completed onboarding)."""
     token, _ = Token.objects.get_or_create(user=request.user)
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    profile.seed_demo_gamification()
-    xp_progress = 80 if (profile.level == 5 and profile.xp == 80) else (profile.xp % 100)
+    if not profile.onboarding_completed:
+        return redirect('/onboarding/')
+    xp_progress = profile.xp % 100
+    display_name = (request.user.get_full_name() or request.user.first_name or request.user.username).strip()
     return render(request, 'dashboard.html', {
         'api_token': token.key,
         'username': request.user.username,
+        'display_name': display_name,
         'persona': profile.persona,
         'level': profile.level,
         'xp': profile.xp,
@@ -183,12 +254,15 @@ def google_auth_view(request):
         )
         user.set_unusable_password()
         user.save()
+    elif name and not user.first_name and not user.last_name:
+        user.first_name = name.split(' ')[0]
+        user.last_name = ' '.join(name.split(' ')[1:]) if ' ' in name else ''
+        user.save(update_fields=['first_name', 'last_name'])
 
-    # Mark profile as verified and seed presentation gamification
+    # Mark profile as verified without prematurely completing first-time onboarding
     profile, _ = UserProfile.objects.get_or_create(user=user)
     profile.is_verified = True
-    profile.seed_demo_gamification()
-    profile.save()
+    profile.save(update_fields=['is_verified'])
 
     # Ensure settings and defaults
     UserSettings.objects.get_or_create(user=user)
@@ -197,14 +271,19 @@ def google_auth_view(request):
     token, _ = Token.objects.get_or_create(user=user)
     login(request, user)
 
+    redirect_url = '/dashboard/' if profile.onboarding_completed else '/onboarding/'
+    display_name = (user.get_full_name() or user.first_name or user.username).strip()
+
     return Response({
         'ok': True,
         'success': True,
         'token': token.key,
         'username': user.username,
+        'name': display_name,
+        'onboarding_completed': profile.onboarding_completed,
         'sub': sub,
-        'redirect': '/dashboard/',
-        'redirect_url': '/dashboard/',
+        'redirect': redirect_url,
+        'redirect_url': redirect_url,
     }, status=status.HTTP_200_OK)
 
 
@@ -216,7 +295,7 @@ def register_view(request):
     POST /api/auth/register/
     Body: { username, email?, phone?, password, persona? }
     Streamlined manual signup with strict EmailValidator backend validation.
-    Immediately creates user, sets is_verified=True, logs in, and returns redirect to /dashboard/.
+    Immediately creates user, sets is_verified=True, logs in, and directs new users to /onboarding/.
     """
     email = (request.data.get('email') or '').strip().lower()
     if email:
@@ -230,17 +309,20 @@ def register_view(request):
         user = serializer.save()
         profile, _ = UserProfile.objects.get_or_create(user=user)
         profile.is_verified = True
-        profile.seed_demo_gamification()
-        profile.save()
+        profile.onboarding_completed = False
+        profile.save(update_fields=['is_verified', 'onboarding_completed'])
 
         token, _ = Token.objects.get_or_create(user=user)
         login(request, user)
         return Response({
+            'ok': True,
             'success': True,
             'token': token.key,
             'username': user.username,
             'is_verified': True,
-            'redirect': '/dashboard/'
+            'onboarding_completed': False,
+            'redirect': '/onboarding/',
+            'redirect_url': '/onboarding/',
         }, status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -291,7 +373,16 @@ def login_view(request):
 
     token, _ = Token.objects.get_or_create(user=user)
     login(request, user)
-    return Response({'token': token.key, 'username': user.username})
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    redirect_url = '/dashboard/' if profile.onboarding_completed else '/onboarding/'
+    return Response({
+        'ok': True,
+        'token': token.key,
+        'username': user.username,
+        'onboarding_completed': profile.onboarding_completed,
+        'redirect': redirect_url,
+        'redirect_url': redirect_url,
+    })
 
 
 @api_view(['POST'])
@@ -703,6 +794,7 @@ def summary_view(request):
             'username': request.user.username,
             'name': (request.user.get_full_name() or request.user.first_name or request.user.username),
             'persona':  profile.persona,
+            'onboarding_completed': profile.onboarding_completed,
             'level': profile.level,
             'xp': profile.xp,
             'xp_progress': xp_progress,

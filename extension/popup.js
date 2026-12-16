@@ -401,21 +401,32 @@ function setupOnboardingFlow() {
   }
 
   const completeOnboarding = async (token) => {
+    const errBox = document.getElementById('onboardTokenError');
+    if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+
     const personaKey = getPersonaKey(selectedPersona);
     await seedPersonaDefaults(personaKey, true);
 
-    const updates = { onboardingComplete: true };
     if (token) {
-      updates.apiToken = token;
+      const finish = document.getElementById('onboardFinishBtn');
+      if (finish) finish.disabled = true;
+      try {
+        const res = await validateAndPairToken(token, msg => {
+          if (errBox) { errBox.style.color = 'var(--ink-muted)'; errBox.textContent = msg; errBox.style.display = 'block'; }
+        });
+        if (!res.ok) {
+          if (errBox) { errBox.style.color = 'var(--ent)'; errBox.textContent = res.error || 'Invalid token.'; errBox.style.display = 'block'; }
+          return;
+        }
+      } catch (e) {
+        if (errBox) { errBox.style.color = 'var(--ent)'; errBox.textContent = 'Could not reach Driftless server. Try again or skip for now.'; errBox.style.display = 'block'; }
+        return;
+      } finally {
+        if (finish) finish.disabled = false;
+      }
     }
-    await chrome.storage.local.set(updates);
 
-    if (token) {
-      chrome.runtime.sendMessage({ type: 'TRIGGER_SYNC' }, () => {
-        loadPopupState();
-      });
-    }
-
+    await chrome.storage.local.set({ onboardingComplete: true });
     document.getElementById('onboardingView').style.display = 'none';
     document.getElementById('mainView').style.display = 'block';
     await loadPopupState();
@@ -441,6 +452,86 @@ function setupOnboardingFlow() {
 async function getServerUrl() {
   const { serverUrl } = await chrome.storage.local.get(['serverUrl']);
   return (serverUrl && serverUrl.trim()) ? serverUrl.trim().replace(/\/+$/, '') : DEFAULT_SERVER_URL;
+}
+
+async function fetchWithRenderWake(url, options = {}, onWakeStatus = null) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      const res = await fetch(url, { ...options, signal: controller.signal });
+      clearTimeout(timer);
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
+        if (onWakeStatus) onWakeStatus('Waking up Driftless server...');
+        await new Promise(r => setTimeout(r, 2500));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      if (attempt === 0) {
+        if (onWakeStatus) onWakeStatus('Connecting to Driftless server...');
+        await new Promise(r => setTimeout(r, 2000));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
+async function validateAndPairToken(rawToken, onStatus = null) {
+  const serverUrl = await getServerUrl();
+  const res = await fetchWithRenderWake(`${serverUrl}/api/summary/`, {
+    method: 'GET',
+    headers: { 'Authorization': `Token ${rawToken}` }
+  }, onStatus);
+
+  if (!res || res.status === 401 || res.status === 403) {
+    return { ok: false, error: 'Invalid sync token. Copy your token from the Driftless dashboard.' };
+  }
+  if (!res.ok) {
+    return { ok: false, error: `Server error (${res.status}). Please retry in a moment.` };
+  }
+
+  const summary = await res.json();
+  const userInfo = summary.user || {};
+  const accountName = userInfo.name || userInfo.username || 'Connected account';
+  const serverPersona = userInfo.persona ? getPersonaKey(userInfo.persona) : null;
+
+  await chrome.storage.local.set({
+    apiToken: rawToken,
+    connectedAccountName: accountName,
+    ...(serverPersona ? { persona: serverPersona } : {})
+  });
+
+  if (serverPersona) {
+    await seedPersonaDefaults(serverPersona, false);
+  }
+
+  // If server lists are completely empty and local extension has defaults, push local lists once
+  const settings = summary.settings || {};
+  const hasServerLists = Boolean((settings.blocked_sites && settings.blocked_sites.trim()) || (settings.allowed_sites && settings.allowed_sites.trim()));
+  if (!hasServerLists) {
+    const { distractingSites = [], productiveSites = [] } = await chrome.storage.local.get(['distractingSites', 'productiveSites']);
+    if (distractingSites.length > 0 || productiveSites.length > 0) {
+      fetch(`${serverUrl}/api/settings/`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Token ${rawToken}`
+        },
+        body: JSON.stringify({
+          blocked_sites: distractingSites.join('\n'),
+          allowed_sites: productiveSites.join('\n')
+        })
+      }).catch(() => {});
+    }
+  }
+
+  await new Promise(resolve => {
+    chrome.runtime.sendMessage({ type: 'TRIGGER_SYNC' }, () => resolve());
+  });
+
+  return { ok: true, name: accountName, persona: serverPersona || 'Student' };
 }
 
 function cleanInputDomain(str) {
@@ -553,12 +644,13 @@ async function loadPopupState() {
 
   const connectedText = document.getElementById('connectedAccountText');
   const { connectedAccountName } = await chrome.storage.local.get(['connectedAccountName']);
+  const displayPersona = getPersonaKey(data.persona || selectedPersona || 'Student');
   if (connectedText) {
     if (apiToken && connectedAccountName) {
-      connectedText.textContent = `Connected as ${connectedAccountName}`;
+      connectedText.textContent = `Connected as ${connectedAccountName} · ${displayPersona}`;
       connectedText.style.color = 'var(--ink)';
     } else if (apiToken) {
-      connectedText.textContent = 'Connected account';
+      connectedText.textContent = `Connected · ${displayPersona}`;
       connectedText.style.color = 'var(--ink)';
     } else {
       connectedText.textContent = 'Not signed in';
@@ -1258,33 +1350,23 @@ function setupEventListeners() {
         return;
       }
 
-      await chrome.storage.local.set({ apiToken: raw });
-      tokenInput.value = raw.slice(0, 8) + '••••••••';
-      tokenInput.dataset.saved = 'true';
-      showTokenMsg('✅ Token saved! Syncing now…', false);
-
-      // Push local site lists to server so server UserSettings are immediately populated
-      const { distractingSites = [], productiveSites = [] } = await chrome.storage.local.get([
-        'distractingSites', 'productiveSites'
-      ]);
-      const serverUrl = await getServerUrl();
-      if (distractingSites.length > 0 || productiveSites.length > 0) {
-        fetch(`${serverUrl}/api/settings/`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Token ${raw}`
-          },
-          body: JSON.stringify({
-            blocked_sites: distractingSites.join('\n'),
-            allowed_sites: productiveSites.join('\n')
-          })
-        }).catch(() => {});
+      saveTokenBtn.disabled = true;
+      showTokenMsg('Verifying sync token...', false);
+      try {
+        const result = await validateAndPairToken(raw, msg => showTokenMsg(msg, false));
+        if (!result.ok) {
+          showTokenMsg(result.error || 'Invalid token.', true);
+          return;
+        }
+        tokenInput.value = raw.slice(0, 8) + '••••••••';
+        tokenInput.dataset.saved = 'true';
+        showTokenMsg(`Connected as ${result.name} (${result.persona}).`, false);
+        await loadPopupState();
+      } catch (err) {
+        showTokenMsg('Could not reach Driftless server. Try again.', true);
+      } finally {
+        saveTokenBtn.disabled = false;
       }
-
-      chrome.runtime.sendMessage({ type: 'TRIGGER_SYNC' }, () => {
-        loadPopupState();
-      });
     });
   }
 

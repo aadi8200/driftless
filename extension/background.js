@@ -731,6 +731,25 @@ async function performMidnightReset() {
 
 // ── Backend Sync (Bidirectional Sync) ─────────────────────────────────────────
 
+async function fetchWithWakeRetry(url, options = {}) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, options);
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
+        await new Promise(r => setTimeout(r, 2500));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise(r => setTimeout(r, 2000));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 async function syncToBackend() {
   await commitActiveTime();
 
@@ -760,7 +779,7 @@ async function syncToBackend() {
 
   if (entries.length > 0) {
     try {
-      const res = await fetch(`${serverUrl}/api/usage/`, {
+      const res = await fetchWithWakeRetry(`${serverUrl}/api/usage/`, {
         method:  'POST',
         headers: {
           'Content-Type':  'application/json',
@@ -780,7 +799,7 @@ async function syncToBackend() {
 
   // 2. Pull settings, summary, and limits from server (Single Source of Truth)
   try {
-    const sRes = await fetch(`${serverUrl}/api/summary/`, {
+    const sRes = await fetchWithWakeRetry(`${serverUrl}/api/summary/`, {
       headers: { 'Authorization': `Token ${apiToken}` }
     });
 
