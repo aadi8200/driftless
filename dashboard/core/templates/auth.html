@@ -102,49 +102,154 @@
       width: 100%;
     }
 
-    /* LEFT SHOWCASE PANEL (Calm SaaS surface + Ambient Hero Video) */
+    /* LEFT SHOWCASE PANEL (Architectural dot-grid + ORBIT preview card, no video) */
     .hero {
-      background: var(--showcase-bg);
+      background-color: var(--showcase-bg);
+      background-image:
+        radial-gradient(560px circle at 12% 10%, rgba(79, 70, 229, 0.12), transparent 62%),
+        radial-gradient(520px circle at 88% 88%, rgba(16, 185, 129, 0.11), transparent 62%),
+        radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px);
+      background-size: auto, auto, 22px 22px;
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 32px 44px;
+      padding: 28px 42px;
       position: relative;
       overflow: hidden;
     }
 
-    .hero-video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      z-index: 0;
-      opacity: 0;
-      transition: opacity 0.5s ease;
-      pointer-events: none;
-    }
-    .hero-video.is-ready {
-      opacity: 1;
+    [data-theme="dark"] .hero {
+      background-image:
+        radial-gradient(560px circle at 12% 10%, rgba(129, 140, 248, 0.16), transparent 62%),
+        radial-gradient(520px circle at 88% 88%, rgba(52, 211, 153, 0.12), transparent 62%),
+        radial-gradient(rgba(248, 250, 252, 0.065) 1px, transparent 1px);
+      background-size: auto, auto, 22px 22px;
     }
 
-    .hero-video-overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      background: linear-gradient(160deg, rgba(246, 247, 249, 0.88) 0%, rgba(241, 243, 246, 0.76) 50%, rgba(246, 247, 249, 0.90) 100%);
-      backdrop-filter: blur(2px);
-      -webkit-backdrop-filter: blur(2px);
-      pointer-events: none;
-      transition: background 0.2s ease;
-    }
-    [data-theme="dark"] .hero-video-overlay {
-      background: linear-gradient(160deg, rgba(11, 15, 23, 0.88) 0%, rgba(15, 21, 34, 0.76) 50%, rgba(11, 15, 23, 0.90) 100%);
+    .hero-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 2;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .hero-video { display: none !important; }
+    .hero-back-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink-sub);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      box-shadow: var(--shadow-xs);
+      transition: all 0.15s ease;
+    }
+
+    .hero-back-pill:hover {
+      color: var(--ink);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .showcase-preview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 12px;
+    }
+
+    .preview-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .preview-card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .preview-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .preview-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .preview-metric-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .preview-metric-val {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .preview-metric-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .preview-grove-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .preview-grove-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 20px;
+    }
+
+    .preview-grove-bars span {
+      width: 7px;
+      border-radius: 3px;
+      background: var(--green);
+      opacity: 0.88;
+    }
+
+    .preview-grove-bars span.muted {
+      background: var(--border-strong);
+      opacity: 0.55;
     }
 
     .brand-lockup,
@@ -203,8 +308,8 @@
     }
 
     .hero-content {
-      max-width: 440px;
-      margin: 24px 0;
+      max-width: 452px;
+      margin: 16px 0;
     }
 
     .hero-eyebrow {
@@ -218,7 +323,7 @@
       color: var(--ink-sub);
       font-size: 11.5px;
       font-weight: 600;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
       box-shadow: var(--shadow-xs);
     }
 
@@ -230,12 +335,12 @@
     }
 
     .hero-headline {
-      font-size: clamp(26px, 2.5vw, 34px);
+      font-size: clamp(25px, 2.4vw, 32px);
       font-weight: 800;
       line-height: 1.15;
       letter-spacing: -0.035em;
       color: var(--ink);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .hero-headline .highlight {
@@ -243,10 +348,10 @@
     }
 
     .hero-sub {
-      font-size: 14px;
+      font-size: 13.5px;
       color: var(--ink-sub);
-      line-height: 1.6;
-      margin-bottom: 24px;
+      line-height: 1.55;
+      margin-bottom: 18px;
     }
 
     .hero-cards {
@@ -852,24 +957,24 @@
   <!-- ════════════════════════ LEFT BRANDING PANEL ════════════════════════ -->
   <aside class="hero" aria-label="Brand Overview">
 
-    <!-- Ambient Showcase Video (with calm surface fallback & readability scrim) -->
-    <video class="hero-video" id="heroShowcaseVideo" autoplay muted loop playsinline preload="metadata" aria-hidden="true">
-      <source src="{% static 'videos/driftless-hero.mp4' %}" type="video/mp4">
-    </video>
-    <div class="hero-video-overlay" aria-hidden="true"></div>
+    <!-- Clean Brand Header Bar -->
+    <div class="hero-top-bar">
+      <a href="/" class="brand-lockup" style="text-decoration:none;color:inherit;" title="Back to Driftless Home">
+        <div class="brand-logo-wrap">
+          <img src="/static/img/driftless_logo_128.png" alt="Driftless Logo" class="brand-logo-img">
+        </div>
+        <div class="brand-text-wrap">
+          <span class="brand-name">Driftless</span>
+          <span class="brand-tag">Digital Wellbeing</span>
+        </div>
+      </a>
+      <a href="/" class="hero-back-pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span>Home</span>
+      </a>
+    </div>
 
-    <!-- Clean Brand Header Lockup -->
-    <a href="/" class="brand-lockup" style="text-decoration:none;color:inherit;" title="Back to Driftless Overview">
-      <div class="brand-logo-wrap">
-        <img src="/static/img/driftless_logo_128.png" alt="Driftless Logo" class="brand-logo-img">
-      </div>
-      <div class="brand-text-wrap">
-        <span class="brand-name">Driftless</span>
-        <span class="brand-tag">Digital Wellbeing</span>
-      </div>
-    </a>
-
-    <!-- Center Showcase Copy & Value Proposition -->
+    <!-- Center Showcase Copy & ORBIT Workspace Preview -->
     <div class="hero-content">
       <div class="hero-eyebrow">
         <span class="hero-eyebrow-dot"></span>
@@ -882,8 +987,47 @@
       </h1>
 
       <p class="hero-sub">
-        Track daily web habits transparently, enforce per-site time budgets, and protect deep work slots across your desktop workflow.
+        Track daily web habits transparently, enforce per-site time budgets, and protect deep work slots across your workflow.
       </p>
+
+      <!-- Clean ORBIT Snapshot Card -->
+      <div class="showcase-preview-card" aria-hidden="true">
+        <div class="preview-card-head">
+          <span class="preview-card-title">Today&rsquo;s Focus Snapshot</span>
+          <span class="preview-status-pill">
+            <span class="hero-eyebrow-dot" style="width:6px;height:6px;"></span>
+            <span>Limits Protected</span>
+          </span>
+        </div>
+        <div class="preview-metrics-grid">
+          <div class="preview-metric-box">
+            <div class="preview-metric-val">74%</div>
+            <div class="preview-metric-lbl">Focus Efficiency</div>
+          </div>
+          <div class="preview-metric-box">
+            <div class="preview-metric-val">3h 20m</div>
+            <div class="preview-metric-lbl">Productive Focus</div>
+          </div>
+        </div>
+        <div class="preview-grove-row">
+          <div>
+            <div style="font-size:11.5px;font-weight:700;color:var(--ink);">30-Day Green Grove</div>
+            <div style="font-size:10.5px;color:var(--ink-muted);">80% nudge &middot; 100% block until midnight</div>
+          </div>
+          <div class="preview-grove-bars">
+            <span style="height:10px;"></span>
+            <span style="height:14px;"></span>
+            <span style="height:18px;"></span>
+            <span style="height:13px;"></span>
+            <span class="muted" style="height:9px;"></span>
+            <span style="height:16px;"></span>
+            <span style="height:20px;"></span>
+            <span style="height:15px;"></span>
+            <span style="height:18px;"></span>
+            <span style="height:19px;"></span>
+          </div>
+        </div>
+      </div>
 
       <div class="hero-cards">
         <div class="hero-card-item">
@@ -893,8 +1037,8 @@
             </svg>
           </div>
           <div class="hero-card-text">
-            <strong>Sub-Second Precision Timers</strong>
-            Active tab heartbeat tracking with 80% nudges and 100% threshold enforcement.
+            <strong>Sub-Second Timers &amp; 25m / 5m Pomodoro</strong>
+            Active-tab tracking paired with declarative focus blocking.
           </div>
         </div>
 
@@ -905,20 +1049,8 @@
             </svg>
           </div>
           <div class="hero-card-text">
-            <strong>Autonomous Focus Mode</strong>
-            Declarative distraction blocking paired with configurable daily prime-time schedules.
-          </div>
-        </div>
-
-        <div class="hero-card-item">
-          <div class="hero-card-icon" aria-hidden="true">
-            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5"/>
-            </svg>
-          </div>
-          <div class="hero-card-text">
-            <strong>Green Grove Habit Log</strong>
-            30-day visual discipline overview backed by synchronized multi-session records.
+            <strong>Shorts, Reels &amp; Persona Controls</strong>
+            Tailored site budgets and strict Demo vs. Live telemetry.
           </div>
         </div>
       </div>
@@ -1216,19 +1348,6 @@
   const EYE_SLASH = `<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>`;
 
   const GOOGLE_CLIENT_ID = "{{ google_client_id|default:'' }}";
-
-  // ── HERO VIDEO FALLBACK / REVEAL ──────────────────────────────────────────
-  (function() {
-    const vid = document.getElementById('heroShowcaseVideo');
-    if (!vid) return;
-    const markReady = () => vid.classList.add('is-ready');
-    if (vid.readyState >= 2) markReady();
-    vid.addEventListener('loadeddata', markReady, { once: true });
-    vid.addEventListener('canplay', markReady, { once: true });
-    vid.addEventListener('error', () => {
-      vid.style.display = 'none';
-    }, { once: true });
-  })();
 
   // ── THEME SWITCHER ──────────────────────────────────────────────────────────
   (function() {

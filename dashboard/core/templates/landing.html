@@ -312,14 +312,11 @@
       height: 100%;
       object-fit: cover;
       object-position: center;
-      opacity: 0;
-      transition: opacity 0.65s ease;
+      opacity: 1;
+      filter: contrast(1.09) saturate(1.15) brightness(1.04);
+      transform: translateZ(0);
       pointer-events: none;
       z-index: 0;
-    }
-
-    .hero-bg-video.is-ready {
-      opacity: 1;
     }
 
     .hero-scrim {
@@ -327,7 +324,8 @@
       inset: 0;
       z-index: 1;
       background:
-        linear-gradient(180deg, rgba(11, 17, 32, 0.72) 0%, rgba(11, 17, 32, 0.56) 48%, rgba(11, 17, 32, 0.88) 100%);
+        linear-gradient(90deg, rgba(8, 12, 24, 0.72) 0%, rgba(8, 12, 24, 0.36) 46%, rgba(8, 12, 24, 0.08) 100%),
+        linear-gradient(180deg, rgba(8, 12, 24, 0.14) 0%, transparent 25%, rgba(8, 12, 24, 0.65) 100%);
       pointer-events: none;
     }
 
@@ -866,12 +864,17 @@
       .nav-links { display: none; }
       .nav-desktop-signup { display: none; }
       .mobile-menu-btn { display: inline-flex; }
+      .nav-inner { gap: 10px; }
+      .nav-actions { gap: 6px; }
+      .icon-btn { width: 36px; height: 36px; }
+      .nav-actions .btn-primary { height: 36px; padding: 0 11px; font-size: 12px; gap: 5px; }
+      .brand-sub { display: none; }
       .hero-center { padding: 48px 0 32px; }
       .section { padding: 56px 0; }
       .grid-3, .grid-2, .kpi-mini-grid, .persona-grid { grid-template-columns: 1fr; }
       .hero-metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
       .cta-box { flex-direction: column; align-items: flex-start; padding: 28px 22px; }
-      .container { padding: 0 18px; }
+      .container { padding: 0 16px; }
     }
   </style>
 </head>
@@ -907,9 +910,8 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </a>
         {% else %}
-          <a href="/auth/?tab=signup" class="btn-ghost nav-desktop-signup" id="navSignupBtn">Create Account</a>
           <a href="/auth/" class="btn-primary" id="navSignInBtn">
-            <span>Sign In</span>
+            <span>Join / Sign In</span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </a>
         {% endif %}
@@ -927,7 +929,7 @@
         <a href="#faq">FAQ</a>
       </div>
       {% if not user.is_authenticated %}
-        <a href="/auth/?tab=signup" class="btn-ghost" style="width: 100%;">Create Account</a>
+        <a href="/auth/" class="btn-primary" style="width: 100%;">Join / Sign In</a>
       {% endif %}
     </div>
   </header>
@@ -943,11 +945,6 @@
       <div class="hero-center">
         <div class="container">
           <div class="hero-content">
-            <div class="hero-eyebrow">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>Chrome Manifest V3 Extension &amp; ORBIT Web Analytics</span>
-            </div>
-
             <h1 class="hero-h1">
               Mindful browsing, <span>uncompromised focus.</span>
             </h1>
@@ -964,11 +961,8 @@
                 </a>
               {% else %}
                 <a href="/auth/" class="hero-btn-primary" id="heroSignInCta">
-                  <span>Sign In</span>
+                  <span>Join / Sign In</span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-                </a>
-                <a href="/auth/?tab=signup" class="hero-btn-secondary" id="heroSignupCta">
-                  <span>Join Free</span>
                 </a>
               {% endif %}
               <a href="#features" class="hero-btn-secondary">
@@ -1333,11 +1327,11 @@
 
           <details class="faq-item">
             <summary>
-              <span>What happens when I click Sign In or Join Free?</span>
+              <span>What happens when I click Join / Sign In?</span>
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
             </summary>
             <div class="faq-body">
-              You open the dedicated Driftless authentication page where you can sign in with Google or email/password (or create a new account with your persona), and go straight to your personal ORBIT dashboard.
+              You open the dedicated Driftless authentication page where you can sign in with Google or email/password (or switch to Create Account with your persona), and go straight to your personal ORBIT dashboard.
             </div>
           </details>
 
@@ -1369,9 +1363,8 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
             {% else %}
-              <a href="/auth/?tab=signup" class="btn-ghost" style="height:46px;padding:0 20px;" id="bottomSignupCta">Create Account</a>
               <a href="/auth/" class="btn-primary" style="height:46px;padding:0 24px;" id="bottomSignInCta">
-                <span>Sign In</span>
+                <span>Join / Sign In</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
             {% endif %}
@@ -1392,8 +1385,7 @@
         {% if user.is_authenticated %}
           <a href="/dashboard/">Dashboard</a>
         {% else %}
-          <a href="/auth/">Sign In</a>
-          <a href="/auth/?tab=signup">Create Account</a>
+          <a href="/auth/">Join / Sign In</a>
         {% endif %}
       </div>
     </div>

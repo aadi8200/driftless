@@ -12,15 +12,23 @@ def get_deploy_diagnostics():
     auth_path = ''
     auth_title = ''
     auth_has_hero = False
+    landing_has_hero = False
     try:
         tmpl = get_template('auth.html')
         auth_path = str(getattr(getattr(tmpl, 'origin', None), 'name', '') or '')
         source = getattr(getattr(tmpl, 'template', None), 'source', '') or ''
         match = re.search(r'<title>(.*?)</title>', source, re.S)
         auth_title = match.group(1).strip() if match else ''
-        auth_has_hero = 'heroShowcaseVideo' in source
+        auth_has_hero = '<video' in source
     except Exception as exc:
         auth_path = f'error: {exc.__class__.__name__}'
+
+    try:
+        landing_tmpl = get_template('landing.html')
+        landing_src = getattr(getattr(landing_tmpl, 'template', None), 'source', '') or ''
+        landing_has_hero = 'landingHeroVideo' in landing_src
+    except Exception:
+        pass
 
     static_root = str(getattr(settings, 'STATIC_ROOT', '') or '')
     base_dir = str(getattr(settings, 'BASE_DIR', '') or '')
@@ -37,6 +45,7 @@ def get_deploy_diagnostics():
         'auth_template_path': auth_path,
         'auth_template_title': auth_title,
         'auth_template_has_hero_video': auth_has_hero,
+        'landing_template_has_hero_video': landing_has_hero,
         'static_root': static_root,
         'staticfiles_storage': getattr(settings, 'STATICFILES_STORAGE', ''),
         'hero_video_in_static_root': bool(

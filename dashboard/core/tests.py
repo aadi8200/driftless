@@ -368,7 +368,8 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         auth_res = self.client.get('/api/deploy-status/')
         self.assertEqual(auth_res.status_code, 200)
         self.assertEqual(auth_res.data['auth_template_title'], 'Driftless — Sign In')
-        self.assertTrue(auth_res.data['auth_template_has_hero_video'])
+        self.assertFalse(auth_res.data['auth_template_has_hero_video'])
+        self.assertTrue(auth_res.data['landing_template_has_hero_video'])
         self.assertTrue(auth_res.data['hero_video_in_core_static'])
         self.assertNotIn(settings.SECRET_KEY, str(auth_res.data))
 
@@ -380,6 +381,8 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         self.assertEqual(landing_res.status_code, 200)
         landing_html = landing_res.content.decode('utf-8')
         self.assertIn('driftless-hero.mp4', landing_html)
+        self.assertIn('Join / Sign In', landing_html)
+        self.assertNotIn('Chrome Manifest V3 Extension &amp; ORBIT Web Analytics', landing_html)
         self.assertIn('/auth/', landing_html)
 
         auth_res = web.get('/auth/')
@@ -387,6 +390,7 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         auth_html = auth_res.content.decode('utf-8')
         self.assertIn('Driftless — Sign In', auth_html)
         self.assertIn('Welcome back', auth_html)
+        self.assertNotIn('<video', auth_html)
 
         dash_redirect = web.get('/dashboard/')
         self.assertEqual(dash_redirect.status_code, 302)
