@@ -1,8 +1,10 @@
 import datetime
 import json
 import logging
+import os
 import re
-import urllib.request
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
@@ -68,8 +70,10 @@ def auth_page(request):
     """Serves the unified Login / Sign-Up page."""
     if request.user.is_authenticated:
         return redirect('/dashboard/')
+    client_id = getattr(settings, 'GOOGLE_CLIENT_ID', '') or os.environ.get('GOOGLE_CLIENT_ID', '')
     return render(request, 'auth.html', {
-        'google_client_id': getattr(settings, 'GOOGLE_CLIENT_ID', '')
+        'google_client_id': client_id,
+        'GOOGLE_CLIENT_ID': client_id,
     })
 
 
@@ -106,39 +110,60 @@ logger = logging.getLogger(__name__)
 def google_auth_view(request):
     """
     POST /api/auth/google/
-    Body: { credential } OR { email, name, demo: true }
-    Handles Google Identity Services / One-Tap and Quick Demo Google Sign-In.
-    Auto-creates/logs in user, marks is_verified=True, returns DRF Token.
+    Body: { credential } (Google Identity Services ID token) OR { email, name, demo: true }
+    Verifies real Google ID tokens via google-auth, maps/creates Django User,
+    starts Django session via login(), and returns JSON redirect/token payload.
     """
     credential = request.data.get('credential')
-    demo = request.data.get('demo', False)
+    demo = bool(request.data.get('demo', False))
     email = None
     name = None
+    sub = None
 
-    # 1. Real Google ID token verification
-    if credential and not demo:
-        client_id = getattr(settings, 'GOOGLE_CLIENT_ID', '')
+    # 1. Real Google ID token verification via google-auth
+    if credential or not demo:
+        if not credential or not isinstance(credential, str):
+            return Response(
+                {'ok': False, 'error': 'Missing Google ID token credential.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        client_id = getattr(settings, 'GOOGLE_CLIENT_ID', '') or os.environ.get('GOOGLE_CLIENT_ID', '')
+        if not client_id:
+            return Response(
+                {'ok': False, 'error': 'Google Sign-In is not configured on the server (missing GOOGLE_CLIENT_ID).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
-            url = f"https://oauth2.googleapis.com/tokeninfo?id_token={credential}"
-            req = urllib.request.Request(url, headers={'User-Agent': 'Driftless-Server'})
-            with urllib.request.urlopen(req, timeout=6) as response:
-                payload = json.loads(response.read().decode('utf-8'))
-                if client_id and payload.get('aud') != client_id:
-                    return Response({'error': 'Invalid Google token audience.'}, status=status.HTTP_400_BAD_REQUEST)
-                email = payload.get('email', '').strip().lower()
-                name = payload.get('name', '').strip()
-        except Exception as e:
-            logger.error("Google token verification failed: %s", e)
-            return Response({'error': f'Google token verification failed: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+            idinfo = google_id_token.verify_oauth2_token(
+                credential,
+                google_requests.Request(),
+                audience=client_id,
+            )
+        except Exception as exc:
+            logger.warning("Google ID token verification failed: %s", exc)
+            return Response(
+                {'ok': False, 'error': 'Invalid or expired Google ID token.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        sub = (idinfo.get('sub') or '').strip()
+        email = (idinfo.get('email') or '').strip().lower()
+        email_verified = bool(idinfo.get('email_verified'))
+        name = (idinfo.get('name') or '').strip()
+        if not sub or not email or not email_verified:
+            return Response(
+                {'ok': False, 'error': 'Google account email must be verified.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
     else:
-        # 2. Interactive Demo Mode selection
+        # 2. Explicit Demo Mode selection (only when GOOGLE_CLIENT_ID demo flow is used)
         email = (request.data.get('email') or '').strip().lower()
         name = (request.data.get('name') or '').strip()
 
     if not email or '@' not in email:
-        return Response({'error': 'A valid Google email is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'ok': False, 'error': 'A valid Google email is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Retrieve or create user
+    # Retrieve existing user cleanly or create a new account without touching existing passwords
     user = User.objects.filter(email__iexact=email).first()
     if not user:
         base_username = re.sub(r'[^a-zA-Z0-9_]', '', email.split('@')[0]) or 'driftless_user'
@@ -173,10 +198,13 @@ def google_auth_view(request):
     login(request, user)
 
     return Response({
+        'ok': True,
         'success': True,
         'token': token.key,
         'username': user.username,
-        'redirect': '/dashboard/'
+        'sub': sub,
+        'redirect': '/dashboard/',
+        'redirect_url': '/dashboard/',
     }, status=status.HTTP_200_OK)
 
 

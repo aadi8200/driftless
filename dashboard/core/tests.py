@@ -396,5 +396,88 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         self.assertEqual(dash_redirect.status_code, 302)
         self.assertEqual(dash_redirect['Location'], '/auth/?next=/dashboard/')
 
+    def test_google_id_token_valid_creates_user_and_starts_session(self):
+        from unittest.mock import patch
+        from django.test import override_settings, Client
+
+        test_client_id = '736282724068-6eeb03jt5jk7rm9pu05dqg0ip0imk0s5.apps.googleusercontent.com'
+        mock_payload = {
+            'sub': 'google-sub-999',
+            'email': 'verified.student@gmail.com',
+            'email_verified': True,
+            'name': 'Verified Student',
+            'aud': test_client_id,
+        }
+        web = Client()
+        with override_settings(GOOGLE_CLIENT_ID=test_client_id):
+            auth_res = web.get('/auth/')
+            self.assertContains(auth_res, 'https://accounts.google.com/gsi/client')
+            self.assertContains(auth_res, test_client_id)
+
+            with patch('core.views.google_id_token.verify_oauth2_token', return_value=mock_payload) as mock_verify:
+                res = web.post(
+                    '/api/auth/google/',
+                    data={'credential': 'fake-google-id-token'},
+                    content_type='application/json',
+                )
+            mock_verify.assert_called_once()
+            self.assertEqual(mock_verify.call_args[1]['audience'], test_client_id)
+
+        self.assertEqual(res.status_code, 200)
+        payload = res.json()
+        self.assertTrue(payload['ok'])
+        self.assertEqual(payload['redirect_url'], '/dashboard/')
+        self.assertEqual(payload['sub'], 'google-sub-999')
+
+        user = User.objects.get(email='verified.student@gmail.com')
+        self.assertTrue(user.profile.is_verified)
+        self.assertIn('_auth_user_id', web.session)
+        dash_res = web.get('/dashboard/')
+        self.assertEqual(dash_res.status_code, 200)
+
+    def test_google_id_token_validation_failures(self):
+        from unittest.mock import patch
+        from django.test import override_settings, Client
+
+        test_client_id = '736282724068-6eeb03jt5jk7rm9pu05dqg0ip0imk0s5.apps.googleusercontent.com'
+        web = Client()
+
+        # Missing credential
+        res_missing = web.post('/api/auth/google/', data={}, content_type='application/json')
+        self.assertEqual(res_missing.status_code, 400)
+
+        # Missing server GOOGLE_CLIENT_ID
+        with override_settings(GOOGLE_CLIENT_ID=''):
+            with patch('os.environ.get', return_value=''):
+                res_no_cfg = web.post(
+                    '/api/auth/google/',
+                    data={'credential': 'some-token'},
+                    content_type='application/json',
+                )
+        self.assertEqual(res_no_cfg.status_code, 400)
+
+        # Invalid/expired token raises ValueError
+        with override_settings(GOOGLE_CLIENT_ID=test_client_id):
+            with patch('core.views.google_id_token.verify_oauth2_token', side_effect=ValueError('Wrong audience')):
+                res_bad = web.post(
+                    '/api/auth/google/',
+                    data={'credential': 'bad-token'},
+                    content_type='application/json',
+                )
+        self.assertEqual(res_bad.status_code, 401)
+        self.assertNotIn('_auth_user_id', web.session)
+
+        # Unverified Google email rejected
+        unverified = {'sub': 'sub-2', 'email': 'unverified@gmail.com', 'email_verified': False}
+        with override_settings(GOOGLE_CLIENT_ID=test_client_id):
+            with patch('core.views.google_id_token.verify_oauth2_token', return_value=unverified):
+                res_unverified = web.post(
+                    '/api/auth/google/',
+                    data={'credential': 'unverified-token'},
+                    content_type='application/json',
+                )
+        self.assertEqual(res_unverified.status_code, 401)
+        self.assertFalse(User.objects.filter(email='unverified@gmail.com').exists())
+
 
 

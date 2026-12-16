@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" href="/static/img/driftless_logo_128.png">
   <link rel="stylesheet" href="/static/css/theme.css">
 
-  {% if google_client_id %}
+  {% if google_client_id or GOOGLE_CLIENT_ID %}
   <!-- Google Identity Services (GIS) SDK -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   {% endif %}
@@ -1092,6 +1092,7 @@
       </div>
 
       <!-- Continue with Google -->
+      <div id="gsiButtonWrapper" style="display:none; width:100%; margin-bottom:2px; justify-content:center;"></div>
       <button type="button" class="btn-google" id="googleAuthBtn" aria-label="Continue with Google">
         <svg class="google-icon" viewBox="0 0 24 24">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -1115,6 +1116,7 @@
 
       <!-- ═════════ LOGIN FORM ═════════ -->
       <form id="loginForm" novalidate>
+        {% csrf_token %}
         <div class="form-group">
           <label class="form-label" for="login-ident">Email, Phone, or Username</label>
           <div class="input-container">
@@ -1347,7 +1349,14 @@
   const EYE_OPEN = `<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>`;
   const EYE_SLASH = `<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>`;
 
-  const GOOGLE_CLIENT_ID = "{{ google_client_id|default:'' }}";
+  const GOOGLE_CLIENT_ID = "{{ GOOGLE_CLIENT_ID|default:google_client_id|default:'' }}";
+
+  function getCsrfToken() {
+    const input = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (input && input.value) return input.value;
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
 
   // ── THEME SWITCHER ──────────────────────────────────────────────────────────
   (function() {
@@ -1582,6 +1591,7 @@
 
   // ── CONTINUE WITH GOOGLE AUTHENTICATION ───────────────────────────────────
   const googleAuthBtn = document.getElementById('googleAuthBtn');
+  const gsiButtonWrapper = document.getElementById('gsiButtonWrapper');
   const googleDemoModalBackdrop = document.getElementById('googleDemoModalBackdrop');
   const closeGoogleDemoBtn = document.getElementById('closeGoogleDemoBtn');
 
@@ -1592,42 +1602,89 @@
     try {
       const res = await fetch('/api/auth/google/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
         credentials: 'include',
         body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Google authentication failed.');
 
-      localStorage.setItem('driftless_token', data.token);
-      localStorage.setItem('driftless_username', data.username);
+      if (data.token) localStorage.setItem('driftless_token', data.token);
+      if (data.username) localStorage.setItem('driftless_username', data.username);
       showAlert('loginAlert', `Signed in as ${data.username}. Redirecting...`, false);
-      setTimeout(() => window.location.href = data.redirect || '/dashboard/', 700);
+      setTimeout(() => window.location.href = data.redirect_url || data.redirect || '/dashboard/', 500);
     } catch(err) {
       showAlert('loginAlert', err.message, true);
       showAlert('googleDemoAlert', err.message, true);
     }
   }
 
+  let gisInitialized = false;
+  function renderOfficialGisButton() {
+    if (!GOOGLE_CLIENT_ID || typeof google === 'undefined' || !google.accounts || !google.accounts.id || !gsiButtonWrapper) {
+      return false;
+    }
+    if (!gisInitialized) {
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          if (response && response.credential) {
+            handleGoogleLogin({ credential: response.credential });
+          } else {
+            showAlert('loginAlert', 'Google Sign-In did not return a credential token.', true);
+          }
+        },
+        auto_select: false
+      });
+      gisInitialized = true;
+    }
+    const isDark = (document.documentElement.getAttribute('data-theme') || 'light') === 'dark';
+    const cardWidth = gsiButtonWrapper.parentElement ? Math.max(240, Math.min(376, gsiButtonWrapper.parentElement.clientWidth - 64)) : 360;
+    gsiButtonWrapper.innerHTML = '';
+    google.accounts.id.renderButton(gsiButtonWrapper, {
+      theme: isDark ? 'filled_black' : 'outline',
+      size: 'large',
+      text: 'continue_with',
+      shape: 'rectangular',
+      logo_alignment: 'center',
+      width: cardWidth
+    });
+    gsiButtonWrapper.style.display = 'flex';
+    googleAuthBtn.style.display = 'none';
+    return true;
+  }
+
+  if (GOOGLE_CLIENT_ID) {
+    window.addEventListener('load', () => {
+      if (!renderOfficialGisButton()) {
+        let attempts = 0;
+        const timer = setInterval(() => {
+          attempts += 1;
+          if (renderOfficialGisButton() || attempts >= 15) clearInterval(timer);
+        }, 300);
+      }
+    });
+    const themeBtn = document.getElementById('themeToggleBtn');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => setTimeout(renderOfficialGisButton, 30));
+    }
+  }
+
   googleAuthBtn.addEventListener('click', () => {
     clearAlerts();
-    if (GOOGLE_CLIENT_ID && typeof google !== 'undefined' && google.accounts) {
-      try {
-        google.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: (response) => {
-            if (response.credential) {
-              handleGoogleLogin({ credential: response.credential });
-            }
-          }
-        });
+    if (GOOGLE_CLIENT_ID) {
+      if (renderOfficialGisButton()) {
         google.accounts.id.prompt();
         return;
-      } catch(e) {
-        console.warn('GIS prompt fallback to demo modal:', e);
       }
+      showAlert('loginAlert', 'Google Sign-In could not load Google Identity Services. Please check your internet connection or ad-blocker.', true);
+      return;
     }
 
+    showAlert('loginAlert', 'GOOGLE_CLIENT_ID is not configured — choose a quick demo account below.', false);
     googleDemoModalBackdrop.classList.add('open');
   });
 
