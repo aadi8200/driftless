@@ -9,6 +9,7 @@ from core.models import (
     SiteLimit,
     CategoryOverride,
     FocusSession,
+    DailyPriority,
     clean_domain,
     classify_domain,
     CATEGORY_PRODUCTIVITY,
@@ -345,18 +346,151 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         self.assertFalse(alex_user.profile.onboarding_completed)
 
     def test_gamification_profile_and_summary_payload(self):
-        # Authenticate and query summary
+        # Brand-new user MUST start strictly at Level 1, 0 XP, Focus Novice, and all badges locked
         self.client.force_authenticate(user=self.user)
         res = self.client.get('/api/summary/')
         self.assertEqual(res.status_code, 200)
         self.assertIn('user', res.data)
         user_data = res.data['user']
-        self.assertEqual(user_data['level'], 5)
-        self.assertEqual(user_data['xp'], 80)
-        self.assertEqual(user_data['xp_progress'], 80)
-        self.assertTrue(user_data['has_zen_master'])
-        self.assertTrue(user_data['has_deep_worker'])
-        self.assertTrue(user_data['has_iron_will'])
+        self.assertEqual(user_data['level'], 1)
+        self.assertEqual(user_data['xp'], 0)
+        self.assertEqual(user_data['xp_progress'], 0)
+        self.assertEqual(user_data['rank'], 'Focus Novice')
+        self.assertFalse(user_data['has_first_focus'])
+        self.assertFalse(user_data['has_priority_pro'])
+        self.assertFalse(user_data['has_zen_master'])
+        self.assertFalse(user_data['has_deep_worker'])
+        self.assertFalse(user_data['has_iron_will'])
+        self.assertFalse(res.data['stats']['extension_connected'])
+
+        # Completing a 25m FocusSession awards +25 real XP and unlocks First Focus
+        sess_res = self.client.post('/api/sessions/', {'duration_minutes': 25}, format='json')
+        self.assertEqual(sess_res.status_code, 201)
+        self.assertEqual(sess_res.data['gamification']['xp'], 25)
+        self.assertTrue(sess_res.data['gamification']['has_first_focus'])
+        self.assertFalse(sess_res.data['gamification']['has_deep_worker'])
+
+        # Completing 3 Daily Priorities awards +45 XP (total 70 XP) and unlocks Priority Pro
+        for i in range(3):
+            p_res = self.client.post('/api/priorities/', {'title': f'Task {i+1}', 'priority': 'high'}, format='json')
+            self.assertEqual(p_res.status_code, 201)
+            self.client.patch(f"/api/priorities/{p_res.data['id']}/", {'is_completed': True}, format='json')
+
+        # Completing an additional 95m of FocusSession reaches 120m total focus & > 100 XP -> Level 2 + Deep Worker
+        self.client.post('/api/sessions/', {'duration_minutes': 95}, format='json')
+        res_after = self.client.get('/api/summary/')
+        u_after = res_after.data['user']
+        self.assertEqual(u_after['xp'], 165)
+        self.assertEqual(u_after['level'], 2)
+        self.assertEqual(u_after['xp_progress'], 65)
+        self.assertEqual(u_after['rank'], 'Habit Builder')
+        self.assertTrue(u_after['has_first_focus'])
+        self.assertTrue(u_after['has_priority_pro'])
+        self.assertTrue(u_after['has_deep_worker'])
+        self.assertFalse(u_after['has_zen_master'])
+
+    def test_privacy_routes_return_200_and_oauth_policy_sections(self):
+        from django.test import Client
+        web = Client()
+
+        for route in ('/privacy', '/privacy/'):
+            res = web.get(route)
+            self.assertEqual(res.status_code, 200)
+            html = res.content.decode('utf-8')
+            self.assertIn('Driftless Privacy Policy', html)
+            self.assertIn('1. Information Collected', html)
+            self.assertIn('2. How Data Is Used', html)
+            self.assertIn('never sells', html)
+            self.assertIn('3. Data Security', html)
+            self.assertIn('4. Data Retention, Deletion', html)
+            self.assertIn('mailto:', html)
+
+        # Auth and Landing pages include visible links to /privacy
+        self.assertIn('href="/privacy"', web.get('/auth/').content.decode('utf-8'))
+        self.assertIn('href="/privacy"', web.get('/').content.decode('utf-8'))
+
+    def test_default_limits_are_20m_social_and_30m_video(self):
+        res = self.client.post('/api/auth/register/', {
+            'username': 'limitsuser',
+            'email': 'limitsuser@example.com',
+            'password': 'password123',
+            'persona': 'student',
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        u = User.objects.get(username='limitsuser')
+
+        settings_obj = UserSettings.objects.get(user=u)
+        self.assertEqual(settings_obj.daily_limit_minutes, 25)
+
+        limits = {sl.domain: sl.daily_limit_minutes for sl in SiteLimit.objects.filter(user=u)}
+        self.assertEqual(limits.get('instagram.com'), 20)
+        self.assertEqual(limits.get('facebook.com'), 20)
+        self.assertEqual(limits.get('reddit.com'), 20)
+        self.assertEqual(limits.get('youtube.com'), 30)
+
+        # Calling POST /api/limits/ without explicit minutes assigns domain-specific 20m / 30m default
+        tok = Token.objects.get(user=u)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {tok.key}')
+        x_res = self.client.post('/api/limits/', {'domain': 'x.com'}, format='json')
+        self.assertEqual(x_res.status_code, 201)
+        self.assertEqual(x_res.data['daily_limit_minutes'], 20)
+
+    def test_daily_priorities_crud_date_isolation_and_per_user_isolation(self):
+        from django.utils import timezone
+        today = timezone.localdate()
+        yesterday = today - datetime.timedelta(days=1)
+
+        # Past completed priority preserved in DB for historical stats, omitted from today's checklist
+        DailyPriority.objects.create(
+            user=self.user,
+            title='Yesterday sprint',
+            priority='medium',
+            date=yesterday,
+            is_completed=True,
+        )
+
+        self.client.force_authenticate(user=self.user)
+        create_res = self.client.post('/api/priorities/', {
+            'title': 'Finish system spec',
+            'priority': 'high',
+            'target_minutes': 45,
+            'category': 'Engineering',
+        }, format='json')
+        self.assertEqual(create_res.status_code, 201)
+        pid = create_res.data['id']
+        self.assertEqual(create_res.data['priority'], 'high')
+        self.assertEqual(create_res.data['target_minutes'], 45)
+        self.assertEqual(create_res.data['category'], 'Engineering')
+
+        list_res = self.client.get('/api/priorities/')
+        self.assertEqual(list_res.status_code, 200)
+        self.assertEqual(list_res.data['today_total'], 1)
+        self.assertEqual(list_res.data['today_completed'], 0)
+        self.assertEqual(len(list_res.data['past_days']), 1)
+        self.assertEqual(list_res.data['past_days'][0]['completed_tasks'], 1)
+
+        # Completing + editing priority
+        patch_res = self.client.patch(f'/api/priorities/{pid}/', {
+            'title': 'Finish Driftless architecture spec',
+            'is_completed': True,
+        }, format='json')
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertTrue(patch_res.data['is_completed'])
+        self.assertEqual(patch_res.data['title'], 'Finish Driftless architecture spec')
+        # 15 XP (yesterday) + 15 XP (today) = 30 XP
+        self.assertEqual(patch_res.data['gamification']['xp'], 30)
+
+        # Another user cannot modify or delete Emma's priority
+        other_user = User.objects.create_user(username='intruder', password='pw')
+        self.client.force_authenticate(user=other_user)
+        self.assertEqual(self.client.patch(f'/api/priorities/{pid}/', {'is_completed': False}, format='json').status_code, 404)
+        self.assertEqual(self.client.delete(f'/api/priorities/{pid}/').status_code, 404)
+
+        # Owner deletes task
+        self.client.force_authenticate(user=self.user)
+        del_res = self.client.delete(f'/api/priorities/{pid}/')
+        self.assertEqual(del_res.status_code, 200)
+        self.assertFalse(DailyPriority.objects.filter(id=pid).exists())
 
     def test_deploy_status_endpoint_requires_auth_and_reports_orbit_template(self):
         from django.conf import settings
@@ -456,13 +590,17 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         self.assertEqual(user.profile.persona, 'professional')
         self.assertTrue(user.profile.onboarding_completed)
 
-        # 5. Dashboard renders Live-Only view with saved Name, Persona, Sync Token, and NO Demo Data toggle
+        # 5. Dashboard renders Live-Only view with saved Name, Persona, Level 1 starter state, and NO Demo Data toggle
         dash_res = web.get('/dashboard/')
         self.assertEqual(dash_res.status_code, 200)
         dash_html = dash_res.content.decode('utf-8')
         self.assertIn('Aadi Pandey', dash_html)
         self.assertIn('professional', dash_html)
         self.assertIn('Copy Token', dash_html)
+        self.assertIn('LVL 1', dash_html)
+        self.assertIn('Focus Novice', dash_html)
+        self.assertIn('Quick-Start Checklist', dash_html)
+        self.assertIn('Daily Priorities Planner', dash_html)
         self.assertNotIn('Demo Data', dash_html)
         self.assertNotIn('loadDemoFallback', dash_html)
 
@@ -493,6 +631,12 @@ class DriftlessAuthenticationUpgradeTests(TestCase):
         tok = Token.objects.create(user=u)
 
         api.credentials(HTTP_AUTHORIZATION=f'Token {tok.key}')
+        # Extension pairing heartbeat (/api/summary/?source=extension) marks extension connected even before logs exist
+        self.assertFalse(api.get('/api/summary/').data['stats']['extension_connected'])
+        pair_res = api.get('/api/summary/?source=extension')
+        self.assertEqual(pair_res.status_code, 200)
+        self.assertTrue(pair_res.data['stats']['extension_connected'])
+
         today = datetime.date.today().isoformat()
         sync_res = api.post('/api/usage/', [{'website_url': 'github.com', 'time_spent_seconds': 900, 'date': today}], format='json')
         self.assertEqual(sync_res.status_code, 200)

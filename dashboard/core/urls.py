@@ -6,6 +6,8 @@ urlpatterns = [
     path('',            views.landing_page,    name='landing'),
     path('auth/',       views.auth_page,       name='auth'),
     path('login/',      views.auth_page,       name='login'),
+    path('privacy',     views.privacy_page,    name='privacy-no-slash'),
+    path('privacy/',    views.privacy_page,    name='privacy'),
     path('onboarding/', views.onboarding_page, name='onboarding'),
     path('dashboard/',  views.dashboard_page,  name='dashboard'),
 
@@ -34,6 +36,10 @@ urlpatterns = [
 
     # ── Focus Sessions API ───────────────────────────────────────────────────
     path('api/sessions/',  views.sessions_view,  name='api-sessions'),
+
+    # ── Daily Priorities API ─────────────────────────────────────────────────
+    path('api/priorities/',          views.priorities_list_create_view, name='api-priorities'),
+    path('api/priorities/<int:pk>/', views.priorities_detail_view,      name='api-priorities-detail'),
 
     # ── Privacy & Data Management API ────────────────────────────────────────
     path('api/data/export/',  views.data_export_view,  name='api-data-export'),

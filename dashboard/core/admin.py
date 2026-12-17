@@ -5,14 +5,15 @@ from .models import (
     UserSettings,
     SiteLimit,
     CategoryOverride,
-    FocusSession
+    FocusSession,
+    DailyPriority,
 )
 
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'persona', 'phone')
-    list_filter = ('persona',)
+    list_display = ('user', 'persona', 'level', 'xp', 'onboarding_completed', 'phone')
+    list_filter = ('persona', 'onboarding_completed')
     search_fields = ('user__username', 'phone')
 
 
@@ -47,3 +48,10 @@ class FocusSessionAdmin(admin.ModelAdmin):
     list_display = ('user', 'duration_minutes', 'started_at', 'completed')
     list_filter = ('completed', 'duration_minutes')
     search_fields = ('user__username',)
+
+
+@admin.register(DailyPriority)
+class DailyPriorityAdmin(admin.ModelAdmin):
+    list_display = ('user', 'title', 'priority', 'target_minutes', 'category', 'date', 'is_completed')
+    list_filter = ('priority', 'is_completed', 'date')
+    search_fields = ('title', 'user__username', 'category')

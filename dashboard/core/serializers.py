@@ -9,6 +9,8 @@ from .models import (
     SiteLimit,
     CategoryOverride,
     FocusSession,
+    DailyPriority,
+    get_default_limit_for_domain,
     clean_domain
 )
 
@@ -97,7 +99,10 @@ def apply_persona_defaults(user, persona: str, keep_user_sites: bool = False):
         SiteLimit.objects.get_or_create(
             user=user,
             domain=domain,
-            defaults={'daily_limit_minutes': settings.daily_limit_minutes or 60, 'enabled': True}
+            defaults={
+                'daily_limit_minutes': get_default_limit_for_domain(domain, fallback=20),
+                'enabled': True,
+            }
         )
 
 
@@ -214,6 +219,38 @@ class FocusSessionSerializer(serializers.ModelSerializer):
         fields = ('id', 'duration_minutes', 'started_at', 'completed')
 
 
+class DailyPrioritySerializer(serializers.ModelSerializer):
+    class Meta:
+        model  = DailyPriority
+        fields = (
+            'id',
+            'title',
+            'priority',
+            'target_minutes',
+            'category',
+            'date',
+            'is_completed',
+            'completed_at',
+            'created_at',
+            'updated_at',
+        )
+        read_only_fields = ('id', 'completed_at', 'created_at', 'updated_at')
+
+    def validate_title(self, value):
+        cleaned = (value or '').strip()
+        if not cleaned:
+            raise serializers.ValidationError('Priority title cannot be empty.')
+        return cleaned[:200]
+
+    def validate_target_minutes(self, value):
+        if value is not None and (value < 1 or value > 600):
+            raise serializers.ValidationError('Target duration must be between 1 and 600 minutes.')
+        return value
+
+    def validate_category(self, value):
+        return (value or '').strip()[:60]
+
+
 class UserSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model  = UserSettings
@@ -228,4 +265,6 @@ class UserSettingsSerializer(serializers.ModelSerializer):
             'schedule_enabled',
             'schedule_start',
             'schedule_end',
+            'last_extension_sync',
         )
+        read_only_fields = ('last_extension_sync',)

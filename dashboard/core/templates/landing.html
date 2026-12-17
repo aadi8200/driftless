@@ -1211,9 +1211,9 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
               <div>
                 <div style="font-size:15px;font-weight:700;">Dashboard Telemetry Structure</div>
-                <div style="font-size:12.5px;color:var(--ink-muted);">Sample layout metrics shown in Demo Preview Mode</div>
+                <div style="font-size:12.5px;color:var(--ink-muted);">Live ORBIT workspace metrics synced from your Chrome extension</div>
               </div>
-              <span class="tag-pill" style="background:var(--prod-soft);color:var(--prod);">Demo | Live Switch</span>
+              <span class="tag-pill" style="background:var(--prod-soft);color:var(--prod);">Live Extension Sync</span>
             </div>
 
             <div class="kpi-mini-grid">
@@ -1337,11 +1337,11 @@
 
           <details class="faq-item">
             <summary>
-              <span>What is the difference between Demo Data and Live Data on the dashboard?</span>
+              <span>How is my Google account and browsing data protected or deleted?</span>
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
             </summary>
             <div class="faq-body">
-              <strong>Demo Data</strong> previews a full 14-day sample workspace so you can explore charts and badges anytime. <strong>Live Data</strong> displays strictly the real usage logs synced from your paired Chrome extension — never mixing demo figures into live metrics.
+              All traffic uses HTTPS and per-user token authentication. Your data is never sold or used for advertising, and you can export or permanently erase your workspace records anytime or request full deletion via our <a href="/privacy" style="color:var(--accent);font-weight:600;">Privacy Policy</a>.
             </div>
           </details>
         </div>
@@ -1382,6 +1382,7 @@
         <a href="#how-it-works">How It Works</a>
         <a href="#analytics">Analytics</a>
         <a href="#faq">FAQ</a>
+        <a href="/privacy">Privacy Policy</a>
         {% if user.is_authenticated %}
           <a href="/dashboard/">Dashboard</a>
         {% else %}

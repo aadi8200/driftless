@@ -195,12 +195,24 @@ async function commitActiveTime() {
 
 // ── Escalation & Limit Enforcement for Distracting Sites ─────────────────────
 
+function getDefaultDomainLimitMinutes(domain, globalFallback = 25) {
+  if (globalFallback && globalFallback !== 25) return globalFallback;
+  const d = cleanDomain(domain) || '';
+  if (['youtube.com', 'youtu.be', 'netflix.com', 'primevideo.com', 'hotstar.com', 'twitch.tv', 'disneyplus.com', 'crunchyroll.com', 'hulu.com', 'vimeo.com'].includes(d)) {
+    return 30;
+  }
+  if (['instagram.com', 'facebook.com', 'x.com', 'twitter.com', 'reddit.com', 'tiktok.com', 'snapchat.com', 'threads.net', 'pinterest.com'].includes(d)) {
+    return 20;
+  }
+  return globalFallback || 25;
+}
+
 async function evaluateSiteLimits(domain, totalSeconds) {
   const {
     distractingSites = [],
     blockedSites = [],
     siteLimits = {},
-    userTimeLimitMinutes = 60,
+    userTimeLimitMinutes = 25,
     escalationState = {} // { [domain]: { nudged: bool, blocked: bool } }
   } = await chrome.storage.local.get([
     'distractingSites', 'blockedSites', 'siteLimits', 'userTimeLimitMinutes', 'escalationState'
@@ -214,7 +226,7 @@ async function evaluateSiteLimits(domain, totalSeconds) {
   }
 
   // Determine effective limit for this domain
-  let limitMins = userTimeLimitMinutes || 60;
+  let limitMins = getDefaultDomainLimitMinutes(domain, userTimeLimitMinutes || 25);
   const customLimit = siteLimits[domain];
   if (customLimit && typeof customLimit.daily_limit_minutes === 'number' && customLimit.daily_limit_minutes > 0) {
     limitMins = customLimit.daily_limit_minutes;
@@ -799,8 +811,11 @@ async function syncToBackend() {
 
   // 2. Pull settings, summary, and limits from server (Single Source of Truth)
   try {
-    const sRes = await fetchWithWakeRetry(`${serverUrl}/api/summary/`, {
-      headers: { 'Authorization': `Token ${apiToken}` }
+    const sRes = await fetchWithWakeRetry(`${serverUrl}/api/summary/?source=extension`, {
+      headers: {
+        'Authorization': `Token ${apiToken}`,
+        'X-Driftless-Client': 'extension'
+      }
     });
 
     if (sRes.ok) {
@@ -817,7 +832,7 @@ async function syncToBackend() {
       const focusModeActive = !!settings.focus_mode_active;
 
       // Global Daily Limit
-      const userTimeLimitMinutes = settings.daily_limit_minutes || 60;
+      const userTimeLimitMinutes = settings.daily_limit_minutes || 25;
 
       // Synchronize Site Lists:
       // STRICT RULE: A sync from the server must NEVER replace a non-empty local list with an empty list.
@@ -1314,7 +1329,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'SET_GLOBAL_LIMIT') {
     (async () => {
-      const limitMinutes = parseInt(message.limitMinutes, 10) || 60;
+      const limitMinutes = parseInt(message.limitMinutes, 10) || 25;
       await chrome.storage.local.set({ userTimeLimitMinutes: limitMinutes });
 
       const { apiToken } = await chrome.storage.local.get(['apiToken']);

@@ -25,23 +25,18 @@ class UserProfile(models.Model):
     is_verified          = models.BooleanField(default=True)  # True by default so existing users are never locked out
     onboarding_completed = models.BooleanField(default=False)
 
-    # Gamification: Level, XP & Badges
-    xp              = models.IntegerField(default=0)
-    level           = models.IntegerField(default=1)
-    has_zen_master  = models.BooleanField(default=False)
-    has_deep_worker = models.BooleanField(default=False)
-    has_iron_will   = models.BooleanField(default=False)
+    # Gamification: Level, XP & Badges (strictly earned from real user actions)
+    xp               = models.IntegerField(default=0)
+    level            = models.IntegerField(default=1)
+    has_first_focus  = models.BooleanField(default=False)
+    has_priority_pro = models.BooleanField(default=False)
+    has_zen_master   = models.BooleanField(default=False)
+    has_deep_worker  = models.BooleanField(default=False)
+    has_iron_will    = models.BooleanField(default=False)
 
-    def seed_demo_gamification(self, force=False):
-        """Pre-seeds Level 5, 80% XP progress, and all 3 presentation badges."""
-        if force or (self.level <= 1 and self.xp == 0):
-            self.level = 5
-            self.xp = 80
-            self.has_zen_master = True
-            self.has_deep_worker = True
-            self.has_iron_will = True
-            self.save(update_fields=['level', 'xp', 'has_zen_master', 'has_deep_worker', 'has_iron_will'])
-        return self
+    @property
+    def is_onboarded(self) -> bool:
+        return bool(self.onboarding_completed)
 
     def __str__(self):
         return f'{self.user.username} (Lvl {self.level}, {self.persona})'
@@ -208,6 +203,51 @@ class CategoryOverride(models.Model):
         return f'{self.user.username} | {self.domain} -> {self.category}'
 
 
+# Default Daily Time Limits (20m social/short-form, 30m video platforms, 25m fallback)
+DEFAULT_GLOBAL_LIMIT_MINUTES = 25
+
+VIDEO_LIMIT_DOMAINS = {
+    'youtube.com',
+    'youtu.be',
+    'netflix.com',
+    'primevideo.com',
+    'hotstar.com',
+    'twitch.tv',
+    'disneyplus.com',
+    'crunchyroll.com',
+    'hulu.com',
+    'vimeo.com',
+}
+
+SOCIAL_LIMIT_DOMAINS = {
+    'instagram.com',
+    'facebook.com',
+    'x.com',
+    'twitter.com',
+    'reddit.com',
+    'tiktok.com',
+    'snapchat.com',
+    'threads.net',
+    'pinterest.com',
+    'tumblr.com',
+    'web.whatsapp.com',
+    'whatsapp.com',
+    'mastodon.social',
+}
+
+
+def get_default_limit_for_domain(domain: str, fallback: int = 20) -> int:
+    """Return sensible default daily budget (20m social, 30m video platforms)."""
+    d = clean_domain(domain)
+    if not d:
+        return fallback
+    if d in VIDEO_LIMIT_DOMAINS or any(d.endswith('.' + vd) for vd in VIDEO_LIMIT_DOMAINS):
+        return 30
+    if d in SOCIAL_LIMIT_DOMAINS or any(d.endswith('.' + sd) for sd in SOCIAL_LIMIT_DOMAINS):
+        return 20
+    return fallback
+
+
 # ─── Per-Site Limit Model ─────────────────────────────────────────────────────
 class SiteLimit(models.Model):
     """
@@ -216,7 +256,7 @@ class SiteLimit(models.Model):
     """
     user                 = models.ForeignKey(User, on_delete=models.CASCADE, related_name='site_limits')
     domain               = models.CharField(max_length=255)
-    daily_limit_minutes  = models.PositiveIntegerField(default=30)
+    daily_limit_minutes  = models.PositiveIntegerField(default=DEFAULT_GLOBAL_LIMIT_MINUTES)
     enabled              = models.BooleanField(default=True)
     created_at           = models.DateTimeField(auto_now_add=True)
     updated_at           = models.DateTimeField(auto_now=True)
@@ -287,7 +327,7 @@ class UserSettings(models.Model):
     """
     user                = models.OneToOneField(User, on_delete=models.CASCADE, related_name='settings')
     focus_mode_active   = models.BooleanField(default=False)
-    daily_limit_minutes = models.PositiveIntegerField(default=60)
+    daily_limit_minutes = models.PositiveIntegerField(default=DEFAULT_GLOBAL_LIMIT_MINUTES)
     focus_goal_minutes  = models.PositiveIntegerField(default=180)  # 3-hour daily goal
     streak_days         = models.PositiveIntegerField(default=0)
     require_challenge   = models.BooleanField(default=False)       # Typing challenge to disable focus early
@@ -296,8 +336,44 @@ class UserSettings(models.Model):
     schedule_enabled    = models.BooleanField(default=False)
     schedule_start      = models.CharField(max_length=5, default='20:00') # HH:MM (24h)
     schedule_end        = models.CharField(max_length=5, default='22:00') # HH:MM (24h)
+    last_extension_sync = models.DateTimeField(null=True, blank=True)
     updated_at          = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f'{self.user.username} settings'
+
+
+# ─── Daily Priority Planner Model ─────────────────────────────────────────────
+PRIORITY_LEVEL_CHOICES = [
+    ('high',   'High'),
+    ('medium', 'Medium'),
+    ('low',    'Low'),
+]
+
+
+class DailyPriority(models.Model):
+    """
+    User-owned daily priority task scoped to user + calendar date.
+    Supports priority levels, optional target duration/category, and XP rewards.
+    """
+    user           = models.ForeignKey(User, on_delete=models.CASCADE, related_name='daily_priorities')
+    title          = models.CharField(max_length=200)
+    priority       = models.CharField(max_length=10, choices=PRIORITY_LEVEL_CHOICES, default='medium')
+    target_minutes = models.PositiveIntegerField(null=True, blank=True)
+    category       = models.CharField(max_length=60, blank=True, default='')
+    date           = models.DateField(default=timezone.localdate)
+    is_completed   = models.BooleanField(default=False)
+    completed_at   = models.DateTimeField(null=True, blank=True)
+    created_at     = models.DateTimeField(auto_now_add=True)
+    updated_at     = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['is_completed', '-created_at']
+        indexes  = [
+            models.Index(fields=['user', 'date']),
+        ]
+
+    def __str__(self):
+        state = 'done' if self.is_completed else 'todo'
+        return f'{self.user.username} | {self.date} | [{self.priority}] {self.title} ({state})'
 

@@ -1,0 +1,483 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftless — Privacy Policy</title>
+  <meta name="description" content="Driftless Privacy Policy covering Google Sign-In profile data, browser extension domain tracking, security controls, and account data deletion.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="/static/img/driftless_logo_128.png">
+  <link rel="stylesheet" href="/static/css/theme.css">
+
+  <script>
+    (function () {
+      var t = localStorage.getItem('driftless-theme') || 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root, [data-theme="light"] {
+      --bg: #F6F7F9;
+      --surface: #FFFFFF;
+      --surface-soft: #F9FAFB;
+      --border: #E5E7EB;
+      --border-strong: #D1D5DB;
+      --ink: #0F172A;
+      --ink-body: #334155;
+      --ink-muted: #64748B;
+      --ink-subtle: #94A3B8;
+      --accent: #4F46E5;
+      --accent-soft: #EEF2FF;
+      --prod: #10B981;
+      --prod-soft: #ECFDF5;
+      --ent: #F43F5E;
+      --ent-soft: #FFF1F2;
+      --cta-bg: #0F172A;
+      --cta-fg: #FFFFFF;
+      --cta-hover: #1E293B;
+      --nav-bg: rgba(255, 255, 255, 0.88);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+      --radius-lg: 16px;
+      --radius-sm: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0B1120;
+      --surface: #111827;
+      --surface-soft: #161F31;
+      --border: #1F2937;
+      --border-strong: #334155;
+      --ink: #F8FAFC;
+      --ink-body: #CBD5E1;
+      --ink-muted: #94A3B8;
+      --ink-subtle: #64748B;
+      --accent: #818CF8;
+      --accent-soft: rgba(129, 140, 248, 0.16);
+      --prod: #34D399;
+      --prod-soft: rgba(52, 211, 153, 0.14);
+      --ent: #FB7185;
+      --ent-soft: rgba(251, 113, 133, 0.15);
+      --cta-bg: #F8FAFC;
+      --cta-fg: #0F172A;
+      --cta-hover: #E2E8F0;
+      --nav-bg: rgba(11, 17, 32, 0.85);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px -12px rgba(0, 0, 0, 0.45);
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    .site-nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-logo-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-logo-box img { width: 100%; height: 100%; object-fit: contain; }
+    .brand-title { font-size: 16px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; }
+    .brand-sub { font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
+
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-body);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      background: var(--cta-bg);
+      color: var(--cta-fg);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background-color 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { background: var(--cta-hover); }
+
+    main {
+      flex: 1;
+      padding: 42px 0 64px;
+    }
+
+    .policy-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 30px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 22px;
+    }
+
+    .policy-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--prod-soft);
+      color: var(--prod);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .policy-hero h1 {
+      font-size: clamp(26px, 3.6vw, 34px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 10px;
+    }
+
+    .policy-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 12px;
+    }
+
+    .policy-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .policy-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .policy-card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .policy-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent-soft);
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .policy-icon.prod { background: var(--prod-soft); color: var(--prod); }
+    .policy-icon.ent { background: var(--ent-soft); color: var(--ent); }
+
+    .policy-card h2 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .policy-card p {
+      font-size: 14px;
+      color: var(--ink-body);
+      margin-bottom: 10px;
+    }
+
+    .policy-card ul {
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--ink-body);
+    }
+
+    .callout-box {
+      margin-top: 12px;
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+
+    .policy-link {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .policy-link:hover { text-decoration: underline; }
+
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 22px 0;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-links a {
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .footer-links a:hover { color: var(--ink); }
+
+    @media (max-width: 640px) {
+      .policy-hero, .policy-card { padding: 20px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-nav">
+    <div class="container nav-inner">
+      <a href="/" class="brand-link" aria-label="Driftless Home">
+        <span class="brand-logo-box">
+          <img src="/static/img/driftless_logo_128.png" alt="Driftless Logo">
+        </span>
+        <span>
+          <span class="brand-title">Driftless</span><br>
+          <span class="brand-sub">Digital Wellbeing</span>
+        </span>
+      </a>
+
+      <div class="nav-actions">
+        <button id="privacyThemeToggle" class="icon-btn" type="button" aria-label="Toggle theme" title="Toggle light or dark theme">
+          <svg id="privacyThemeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+        {% if user.is_authenticated %}
+          <a href="/dashboard/" class="btn-primary">Open Dashboard</a>
+        {% else %}
+          <a href="/auth/" class="btn-primary">Sign In</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <section class="policy-hero">
+        <div class="policy-kicker">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span>Privacy &amp; Data Transparency</span>
+        </div>
+        <h1>Driftless Privacy Policy</h1>
+        <p style="font-size:15px; color:var(--ink-body);">
+          Driftless is built to help you protect attention and manage screen time transparently. This policy explains what limited information is processed by the Driftless web dashboard and Chrome extension, how it is used, and how you can export or permanently delete your data.
+        </p>
+        <div class="policy-meta">
+          <span><strong>Effective Date:</strong> December 17, 2026</span>
+          <span><strong>Service:</strong> Driftless Web Workspace &amp; Chrome Extension</span>
+          <span><strong>Support Contact:</strong> <a class="policy-link" href="mailto:{{ support_email }}">{{ support_email }}</a></span>
+        </div>
+      </section>
+
+      <div class="policy-grid">
+        <article class="policy-card">
+          <div class="policy-card-head">
+            <span class="policy-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>
+              </svg>
+            </span>
+            <h2>1. Information Collected</h2>
+          </div>
+          <p>We collect only the minimum information required to authenticate your account and power your personal digital wellbeing dashboard:</p>
+          <ul>
+            <li><strong>Google Account Profile Data (via Google Sign-In):</strong> Your name, verified email address, unique Google subject identifier, and profile picture URL (when provided by Google Identity Services).</li>
+            <li><strong>Account &amp; Workspace Preferences:</strong> Your chosen display name, profession persona, daily focus goal, per-site daily time budgets, blocked/allowed domain lists, Focus Mode schedules, and Daily Priorities you create inside Driftless.</li>
+            <li><strong>Focus Sessions &amp; Extension Tracking Data:</strong> Domain hostnames (e.g., <code>youtube.com</code> or <code>github.com</code>), daily active time in seconds, and completed focus timer durations.</li>
+          </ul>
+          <div class="callout-box">
+            <strong>What we never collect:</strong> Driftless never reads, records, or transmits web page contents, keystrokes, search queries, form inputs, private messages, or passwords.
+          </div>
+        </article>
+
+        <article class="policy-card">
+          <div class="policy-card-head">
+            <span class="policy-icon prod" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+              </svg>
+            </span>
+            <h2>2. How Data Is Used</h2>
+          </div>
+          <p>Your information is used strictly to operate the Driftless features you explicitly configure:</p>
+          <ul>
+            <li>Authenticating your session and pairing your Chrome extension with your personal ORBIT dashboard via your private API token.</li>
+            <li>Personalizing your workspace onboarding, persona defaults, per-site limits, Focus Mode rules, and Daily Priorities planner.</li>
+            <li>Computing real browsing analytics, daily focus efficiency, Green Grove habit progress, XP/levels, and milestone unlocks strictly from your own activity.</li>
+          </ul>
+          <div class="callout-box">
+            <strong>Zero commercialization guarantee:</strong> Driftless never sells, rents, trades, or shares your personal data or Google user data with data brokers, advertisers, or marketing networks, and never uses your data for targeted advertising.
+          </div>
+        </article>
+
+        <article class="policy-card">
+          <div class="policy-card-head">
+            <span class="policy-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </span>
+            <h2>3. Data Security &amp; Third-Party Sharing</h2>
+          </div>
+          <ul>
+            <li><strong>Transport &amp; Access Security:</strong> All communication between the browser, Chrome extension, and backend API is encrypted over HTTPS, protected by authenticated session cookies, CSRF validation, and per-user database query isolation.</li>
+            <li><strong>Google Identity Services:</strong> If you sign in with Google, ID tokens are verified server-side against Google's official public keys and never shared with unauthorized parties.</li>
+            <li><strong>No Third-Party Transfers:</strong> Your data is never transferred to third parties except for essential cloud hosting infrastructure required to operate Driftless (Render) or when legally required to comply with applicable law.</li>
+          </ul>
+        </article>
+
+        <article class="policy-card">
+          <div class="policy-card-head">
+            <span class="policy-icon ent" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              </svg>
+            </span>
+            <h2>4. Data Retention, Deletion &amp; Contact</h2>
+          </div>
+          <p>You stay in complete control of your data at every stage:</p>
+          <ul>
+            <li><strong>Self-Service Export &amp; Purge:</strong> Signed-in users can download a complete JSON copy of their workspace data or immediately erase all browsing records and focus sessions from <strong>Settings &amp; Rules &rarr; Privacy &amp; Data Control</strong> inside the dashboard.</li>
+            <li><strong>Full Account Deletion Request:</strong> To permanently delete your entire Driftless account, profile, API tokens, daily priorities, and associated records, email <a class="policy-link" href="mailto:{{ support_email }}?subject=Driftless%20Account%20Deletion%20Request">{{ support_email }}</a> from your registered email address with the subject line <code>Driftless Account Deletion Request</code>.</li>
+            <li><strong>Verification &amp; Timeline:</strong> Verified account deletion requests are processed within 7 business days and all associated database records are permanently removed.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>&copy; 2026 Driftless &middot; Digital Wellbeing &amp; Focus Management</div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/auth/">Sign In</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="mailto:{{ support_email }}">Contact Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var SUN_PATH = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+      var MOON_PATH = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+      var btn = document.getElementById('privacyThemeToggle');
+      var icon = document.getElementById('privacyThemeIcon');
+
+      function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        localStorage.setItem('driftless-theme', t);
+        if (icon) icon.innerHTML = t === 'dark' ? MOON_PATH : SUN_PATH;
+      }
+
+      applyTheme(localStorage.getItem('driftless-theme') || 'light');
+
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          applyTheme(next);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

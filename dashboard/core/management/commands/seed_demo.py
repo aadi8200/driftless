@@ -46,18 +46,18 @@ class Command(BaseCommand):
 
         # UserSettings
         settings_obj, _ = UserSettings.objects.get_or_create(user=user)
-        settings_obj.daily_limit_minutes = 45
+        settings_obj.daily_limit_minutes = 25
         settings_obj.focus_goal_minutes  = 180  # 3 hours daily focus goal
         settings_obj.focus_mode_active   = False
         settings_obj.streak_days         = 14   # 14 days clean streak
         settings_obj.save()
 
-        # Site Limits
+        # Site Limits (20m social, 30m video)
         limits_config = [
-            ('instagram.com', 30),
-            ('youtube.com',   45),
+            ('instagram.com', 20),
+            ('youtube.com',   30),
             ('reddit.com',    20),
-            ('netflix.com',   40),
+            ('netflix.com',   30),
         ]
         for domain, limit_mins in limits_config:
             SiteLimit.objects.create(
@@ -79,11 +79,11 @@ class Command(BaseCommand):
             ('stackoverflow.com', 15, 30),
         ]
         social_sites = [
-            ('instagram.com', 10, 25), # Always strictly < 30m limit
-            ('reddit.com', 5, 15),     # Always strictly < 20m limit
+            ('instagram.com', 8, 18),  # Strictly < 20m limit
+            ('reddit.com', 5, 15),     # Strictly < 20m limit
         ]
         entertainment_sites = [
-            ('youtube.com', 15, 35),   # Always strictly < 45m limit
+            ('youtube.com', 12, 26),   # Strictly < 30m limit
         ]
         other_sites = [
             ('wikipedia.org', 10, 20),

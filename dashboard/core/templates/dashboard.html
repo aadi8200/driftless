@@ -598,6 +598,98 @@
       margin-top: 1px;
       white-space: nowrap;
     }
+
+    /* ── Quick-Preset Chips & Priorities Styling ─────────────── */
+    .preset-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .preset-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+    .preset-chip.active {
+      background: var(--pill-active-bg);
+      color: var(--pill-active-fg);
+      border-color: var(--pill-active-bg);
+    }
+
+    .priority-badge-high {
+      background: var(--ent-light);
+      color: var(--ent);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+    }
+    .priority-badge-medium {
+      background: var(--soc-light);
+      color: #B45309;
+      border: 1px solid rgba(245, 158, 11, 0.28);
+    }
+    [data-theme="dark"] .priority-badge-medium {
+      color: #FBBF24;
+    }
+    .priority-badge-low {
+      background: var(--pri-light);
+      color: var(--pri);
+      border: 1px solid rgba(79, 70, 229, 0.22);
+    }
+
+    .priority-row {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.2s ease;
+    }
+    .priority-row:hover {
+      border-color: var(--border-strong);
+      background: var(--card);
+    }
+    .priority-row.completed {
+      opacity: 0.72;
+      background: var(--bg);
+    }
+    .priority-row.completed .priority-title-text {
+      text-decoration: line-through;
+      color: var(--ink-muted);
+    }
+
+    .checklist-step {
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      border-radius: 12px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .checklist-step.done {
+      border-color: rgba(16, 185, 129, 0.28);
+      background: var(--prod-light);
+    }
+
+    .roadmap-badge-card {
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      border-radius: 12px;
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+    .roadmap-badge-card.unlocked {
+      background: var(--card);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .roadmap-badge-card.unlocked:hover {
+      transform: translateY(-1px);
+    }
+    .roadmap-badge-card.locked {
+      border-style: dashed;
+      opacity: 0.85;
+    }
   </style>
 </head>
 <body class="flex min-h-screen" style="background:var(--bg); color:var(--ink);">
@@ -651,23 +743,23 @@
               <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>
               </svg>
-              <span id="sidebarUserLevel">LVL {{ level|default:"5" }}</span>
+              <span id="sidebarUserLevel">LVL {{ level|default:"1" }}</span>
             </span>
-            <span class="text-[11px] font-semibold" style="color:var(--ink-muted);" id="sidebarUserRank">Focus Adept</span>
+            <span class="text-[11px] font-semibold" style="color:var(--ink-muted);" id="sidebarUserRank">{{ rank|default:"Focus Novice" }}</span>
           </div>
-          <span class="text-[10.5px] font-bold tabular-nums" style="color:var(--pri);" id="sidebarXpRatio">{{ xp_progress|default:"80" }}% XP</span>
+          <span class="text-[10.5px] font-bold tabular-nums" style="color:var(--pri);" id="sidebarXpRatio">{{ xp_progress|default:"0" }}% XP</span>
         </div>
 
         <!-- XP Progress Bar -->
         <div class="w-full h-1.5 rounded-full overflow-hidden mb-3" style="background:var(--border);">
           <div id="sidebarXpBar" class="h-full rounded-full transition-all duration-700 ease-out"
-               style="width: {{ xp_progress|default:'80' }}%; background: var(--prod);"></div>
+               style="width: {{ xp_progress|default:'0' }}%; background: var(--prod);"></div>
         </div>
 
         <!-- Badges Header -->
         <div class="flex items-center justify-between mb-2">
           <span class="uppercase font-bold text-[9px] tracking-wider" style="color:var(--ink-subtle);">My Badges</span>
-          <span id="sidebarBadgesCount" class="text-[9.5px] font-bold px-2 py-0.5 rounded-full tabular-nums" style="background:var(--prod-light); color:var(--prod);">3 Unlocked</span>
+          <span id="sidebarBadgesCount" class="text-[9.5px] font-bold px-2 py-0.5 rounded-full tabular-nums" style="background:var(--surface-muted); color:var(--ink-subtle);">0 Unlocked</span>
         </div>
 
         <!-- Milestone Badges Grid -->
@@ -688,6 +780,15 @@
         Overview
       </button>
 
+      <button id="nav-btn-priorities" class="nav-link w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] text-left relative" onclick="switchMainTab('priorities')">
+        <span class="nav-indicator absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full"></span>
+        <span class="flex items-center gap-3">
+          <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>
+          Daily Priorities
+        </span>
+        <span id="navPrioritiesBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums" style="background:var(--pri-light); color:var(--pri);">0/0</span>
+      </button>
+
       <button id="nav-btn-analytics" class="nav-link w-full flex items-center gap-3 px-3 py-2 text-[13px] text-left relative" onclick="switchMainTab('analytics')">
         <span class="nav-indicator absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full"></span>
         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
@@ -704,12 +805,12 @@
     <!-- Priority To-Do Planner Widget -->
     <div class="px-4 py-3 mt-2 border-t flex-1 flex flex-col min-h-0" style="border-color:var(--border);">
       <div class="flex items-center justify-between mb-2">
-        <div class="flex items-center gap-1.5">
+        <button type="button" onclick="switchMainTab('priorities')" class="flex items-center gap-1.5 hover:underline" title="Open full Daily Priorities workspace">
           <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink-subtle);" aria-hidden="true">
             <path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>
           </svg>
           <span class="uppercase font-bold text-[10px] tracking-wider" style="color:var(--ink-subtle);">Daily Priorities</span>
-        </div>
+        </button>
         <span id="todoBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums" style="background:var(--pri-light); color:var(--pri);">0/0</span>
       </div>
 
@@ -733,10 +834,14 @@
     </div>
 
     <!-- Sidebar Footer -->
-    <div class="px-4 py-3 border-t flex-shrink-0" style="border-color:var(--border);">
-      <div id="sidebarSyncBadge" class="synced-badge flex items-center gap-2 px-3 py-2 rounded-xl" style="background:var(--prod-light); color:var(--prod);">
-        <span id="sidebarSyncDot" class="w-2 h-2 rounded-full flex-shrink-0" style="background:var(--prod);"></span>
-        <span id="sidebarSyncText" class="text-xs font-semibold">Extension Sync Ready</span>
+    <div class="px-4 py-3 border-t flex-shrink-0 space-y-2" style="border-color:var(--border);">
+      <div id="sidebarSyncBadge" class="synced-badge flex items-center gap-2 px-3 py-2 rounded-xl" style="background:var(--soc-light); color:#B45309;">
+        <span id="sidebarSyncDot" class="w-2 h-2 rounded-full flex-shrink-0" style="background:var(--soc);"></span>
+        <span id="sidebarSyncText" class="text-xs font-semibold">Extension Not Connected</span>
+      </div>
+      <div class="flex items-center justify-between px-1 text-[10.5px]" style="color:var(--ink-subtle);">
+        <a href="/privacy" class="hover:underline font-medium" style="color:var(--ink-muted);">Privacy Policy</a>
+        <a href="/" class="hover:underline font-medium" style="color:var(--ink-muted);">Home</a>
       </div>
     </div>
   </aside>
@@ -812,9 +917,11 @@
         </div>
 
         <nav class="space-y-1 flex-1">
-          <button class="nav-link active w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left" onclick="switchMainTab('dashboard'); toggleMobileSidebar();">Overview</button>
-          <button class="nav-link w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left" onclick="switchMainTab('analytics'); toggleMobileSidebar();">Analytics</button>
-          <button class="nav-link w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left" onclick="switchMainTab('settings'); toggleMobileSidebar();">Settings &amp; Rules</button>
+          <button id="mob-nav-dashboard" class="nav-link active w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left" onclick="switchMainTab('dashboard'); toggleMobileSidebar();">Overview</button>
+          <button id="mob-nav-priorities" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left" onclick="switchMainTab('priorities'); toggleMobileSidebar();">Daily Priorities</button>
+          <button id="mob-nav-analytics" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left" onclick="switchMainTab('analytics'); toggleMobileSidebar();">Analytics</button>
+          <button id="mob-nav-settings" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left" onclick="switchMainTab('settings'); toggleMobileSidebar();">Settings &amp; Rules</button>
+          <a href="/privacy" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 text-sm text-left">Privacy Policy</a>
         </nav>
       </aside>
     </div>
@@ -839,17 +946,23 @@
         <div class="overview-card p-5 sm:p-6">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div class="max-w-xl">
-              <div class="streak-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border mb-2.5 tabular-nums">
-                <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
-                </svg>
-                <span id="heroStreakPill">0 Days Streak Active</span>
+              <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                <div class="streak-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border tabular-nums">
+                  <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
+                  </svg>
+                  <span id="heroStreakPill">0 Days Streak Active</span>
+                </div>
+                <span id="overviewExtensionStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:var(--soc-light); color:#B45309; border-color:rgba(245,158,11,0.28);">
+                  <span id="overviewExtDot" class="w-1.5 h-1.5 rounded-full" style="background:var(--soc);"></span>
+                  <span id="overviewExtLabel">Extension: Not Connected</span>
+                </span>
               </div>
               <h1 class="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight" style="color:var(--ink);" id="greetingText">
                 Good morning, {{ display_name|default:username }}
               </h1>
               <p class="text-xs sm:text-sm mt-1 leading-relaxed" style="color:var(--ink-subtle);">
-                Stay consistent and protect your attention today. Monitor your browsing limits and daily focus targets below.
+                Stay consistent and protect your attention today. Monitor your browsing limits, focus sessions, and daily priorities below.
               </p>
             </div>
 
@@ -870,6 +983,71 @@
                 <div class="text-base font-extrabold tabular-nums mt-0.5" style="color:var(--ink);" id="goalRingText">0h / 3h</div>
                 <div class="text-[11px] font-medium" style="color:var(--ink-muted);" id="goalRingSub">Keep going!</div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUICK-START ONBOARDING CHECKLIST (Interactive 100% Real State) -->
+        <div id="quickStartCard" class="overview-card p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="kpi-icon-box" style="color:var(--pri);" aria-hidden="true">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              </span>
+              <div>
+                <h2 class="text-base font-bold tracking-tight" style="color:var(--ink);">Quick-Start Checklist</h2>
+                <p class="text-xs" style="color:var(--ink-subtle);">Complete these real milestones to activate your workspace and earn your first XP</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="quickStartProgressText" class="text-xs font-bold px-2.5 py-1 rounded-full tabular-nums" style="background:var(--pri-light); color:var(--pri);">0/3 Completed</span>
+              <div class="w-24 h-1.5 rounded-full overflow-hidden hidden sm:block" style="background:var(--border);">
+                <div id="quickStartProgressBar" class="h-full rounded-full transition-all duration-500" style="width:0%; background:var(--prod);"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <!-- Step 1: Connect Extension -->
+            <div id="qsStepExtension" class="checklist-step p-3.5 flex flex-col justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span id="qsIconExtension" class="w-6 h-6 rounded-full border flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-bold" style="background:var(--card); border-color:var(--border); color:var(--ink-muted);">1</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold" style="color:var(--ink);">Connect Extension</div>
+                  <div id="qsDescExtension" class="text-[11px] mt-0.5 leading-snug" style="color:var(--ink-muted);">Copy your sync token and paste it in the Driftless extension popup.</div>
+                </div>
+              </div>
+              <button type="button" id="qsBtnExtension" onclick="copyApiToken(this)" class="w-full py-1.5 px-3 rounded-lg text-xs font-semibold transition" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">
+                Copy Extension Token
+              </button>
+            </div>
+
+            <!-- Step 2: Set First Daily Priority -->
+            <div id="qsStepPriority" class="checklist-step p-3.5 flex flex-col justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span id="qsIconPriority" class="w-6 h-6 rounded-full border flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-bold" style="background:var(--card); border-color:var(--border); color:var(--ink-muted);">2</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold" style="color:var(--ink);">Set Your First Daily Priority</div>
+                  <div id="qsDescPriority" class="text-[11px] mt-0.5 leading-snug" style="color:var(--ink-muted);">Plan your most important task and earn +15 XP on completion.</div>
+                </div>
+              </div>
+              <button type="button" id="qsBtnPriority" onclick="goToAddPriority()" class="w-full py-1.5 px-3 rounded-lg text-xs font-semibold border transition" style="background:var(--card); border-color:var(--border); color:var(--ink);">
+                Add Priority
+              </button>
+            </div>
+
+            <!-- Step 3: Start a Focus Session -->
+            <div id="qsStepSession" class="checklist-step p-3.5 flex flex-col justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span id="qsIconSession" class="w-6 h-6 rounded-full border flex items-center justify-center flex-shrink-0 mt-0.5 text-[11px] font-bold" style="background:var(--card); border-color:var(--border); color:var(--ink-muted);">3</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold" style="color:var(--ink);">Start a 25-Min Focus Session</div>
+                  <div id="qsDescSession" class="text-[11px] mt-0.5 leading-snug" style="color:var(--ink-muted);">Use the Focus Timer below to earn +25 XP and unlock First Focus.</div>
+                </div>
+              </div>
+              <button type="button" id="qsBtnSession" onclick="focusInteractiveTimer()" class="w-full py-1.5 px-3 rounded-lg text-xs font-semibold border transition" style="background:var(--card); border-color:var(--border); color:var(--ink);">
+                Start Focus Timer
+              </button>
             </div>
           </div>
         </div>
@@ -977,9 +1155,26 @@
               </span>
             </div>
 
-            <!-- Canvas Container -->
+            <!-- Canvas Container + Clean Empty State -->
             <div style="position:relative; height:270px;" id="chartWrapper">
               <canvas id="weeklyChart" aria-label="Browsing activity chart" role="img"></canvas>
+              <div id="chartEmptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-5 rounded-xl border" style="background:var(--surface-muted); border-color:var(--border);">
+                <div class="w-11 h-11 rounded-2xl border flex items-center justify-center mb-3" style="background:var(--card); border-color:var(--border); color:var(--pri);">
+                  <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7" rx="1"/><rect x="12" y="6" width="3" height="11" rx="1"/><rect x="17" y="13" width="3" height="4" rx="1"/></svg>
+                </div>
+                <div class="text-sm font-bold" style="color:var(--ink);">No Live Browsing Activity Yet</div>
+                <p class="text-xs mt-1 max-w-md" style="color:var(--ink-subtle);">
+                  Start a focus session or browse with the Driftless Chrome extension connected to see live domain insights here.
+                </p>
+                <div class="flex flex-wrap items-center justify-center gap-2 mt-3.5">
+                  <button type="button" onclick="focusInteractiveTimer()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">
+                    Start Focus Session
+                  </button>
+                  <button type="button" onclick="copyApiToken(this)" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition" style="background:var(--card); border-color:var(--border); color:var(--ink);">
+                    Copy Extension Token
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- Insights -->
@@ -988,8 +1183,50 @@
             </div>
           </div>
 
-          <!-- Strict Focus Mode & Extension Connection -->
+          <!-- Interactive Timer, Strict Focus Mode & Extension Connection -->
           <div class="space-y-5">
+
+            <!-- Interactive Dashboard Focus / Pomodoro Timer Widget -->
+            <div id="dashboardFocusTimerCard" class="theme-card rounded-2xl p-5 border">
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="kpi-icon-box" style="color:var(--pri);" aria-hidden="true">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M12 2v3"/></svg>
+                  </span>
+                  <div>
+                    <h3 class="text-sm font-bold tracking-tight" style="color:var(--ink);">Focus Timer</h3>
+                    <p class="text-[11px]" style="color:var(--ink-subtle);">Complete a block to earn real XP</p>
+                  </div>
+                </div>
+                <span id="webTimerPhaseBadge" class="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full" style="background:var(--pri-light); color:var(--pri);">Focus · 25m</span>
+              </div>
+
+              <!-- Duration Presets -->
+              <div class="flex flex-wrap gap-1.5 mb-3" id="webTimerPresets">
+                <button type="button" class="preset-chip" data-mins="15" data-mode="focus" onclick="selectWebTimerPreset(15, 'focus', this)">15m</button>
+                <button type="button" class="preset-chip active" data-mins="25" data-mode="focus" onclick="selectWebTimerPreset(25, 'focus', this)">25m Focus</button>
+                <button type="button" class="preset-chip" data-mins="45" data-mode="focus" onclick="selectWebTimerPreset(45, 'focus', this)">45m</button>
+                <button type="button" class="preset-chip" data-mins="5" data-mode="break" onclick="selectWebTimerPreset(5, 'break', this)">5m Break</button>
+              </div>
+
+              <!-- Countdown Display -->
+              <div class="rounded-xl border p-3.5 text-center mb-3" style="background:var(--surface-muted); border-color:var(--border);">
+                <div id="webTimerDisplay" class="text-3xl font-extrabold tracking-tight tabular-nums" style="color:var(--ink);">25:00</div>
+                <div class="w-full h-1.5 rounded-full overflow-hidden mt-2.5" style="background:var(--border);">
+                  <div id="webTimerProgressBar" class="h-full rounded-full transition-all duration-300" style="width:0%; background:var(--pri);"></div>
+                </div>
+                <div id="webTimerStatusText" class="text-[11px] mt-2 font-medium" style="color:var(--ink-subtle);">Ready to start · +25 XP on completion</div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" id="webTimerStartBtn" onclick="startOrPauseWebTimer()" class="flex-1 py-2 px-3 rounded-[10px] text-xs font-semibold transition" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">
+                  Start Session
+                </button>
+                <button type="button" id="webTimerResetBtn" onclick="resetWebTimer()" class="py-2 px-3 rounded-[10px] text-xs font-semibold border transition" style="background:var(--card); border-color:var(--border); color:var(--ink-muted);">
+                  Reset
+                </button>
+              </div>
+            </div>
 
             <!-- Focus Mode Toggle Card -->
             <div class="theme-card rounded-2xl p-5 border">
@@ -1025,7 +1262,7 @@
             <div class="theme-card rounded-2xl p-5 border">
               <div class="flex items-center justify-between mb-2.5">
                 <div class="text-sm font-bold tracking-tight" style="color:var(--ink);">Your Extension Token</div>
-                <span class="text-[10.5px] px-2 py-0.5 rounded-full font-semibold border" style="color:var(--ink-muted); background:var(--surface-muted); border-color:var(--border);">Private</span>
+                <span id="tokenConnectionBadge" class="text-[10.5px] px-2 py-0.5 rounded-full font-semibold border" style="color:#B45309; background:var(--soc-light); border-color:rgba(245,158,11,0.28);">Not Connected</span>
               </div>
               <p class="text-xs mb-3 leading-relaxed" style="color:var(--ink-subtle);">
                 Paste this into the Driftless Chrome extension to sync browsing metrics:
@@ -1052,6 +1289,74 @@
             </div>
 
           </div>
+        </div>
+
+        <!-- DAILY PRIORITIES PREVIEW + GAMIFIED BADGE & LEVEL ROADMAP -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+
+          <!-- Compact Daily Priorities Preview Widget -->
+          <div class="theme-card rounded-2xl p-5 border flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="kpi-icon-box" style="color:var(--pri);" aria-hidden="true">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>
+                  </span>
+                  <div>
+                    <h2 class="text-sm font-bold tracking-tight" style="color:var(--ink);">Today&rsquo;s Priorities</h2>
+                    <p class="text-[11px]" style="color:var(--ink-subtle);">Recommended 3&ndash;5 high-impact tasks</p>
+                  </div>
+                </div>
+                <span id="overviewPrioritiesCount" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full tabular-nums" style="background:var(--pri-light); color:var(--pri);">0/0</span>
+              </div>
+
+              <div class="w-full h-1.5 rounded-full overflow-hidden mb-3.5" style="background:var(--border);">
+                <div id="overviewPrioritiesBar" class="h-full rounded-full transition-all duration-500" style="width:0%; background:var(--prod);"></div>
+              </div>
+
+              <div id="overviewPrioritiesList" class="space-y-2 mb-4">
+                <!-- Populated dynamically from DB -->
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t" style="border-color:var(--border);">
+              <button type="button" onclick="goToAddPriority()" class="text-xs font-semibold hover:underline" style="color:var(--pri);">+ Quick Add Priority</button>
+              <button type="button" onclick="switchMainTab('priorities')" class="inline-flex items-center gap-1 text-xs font-semibold hover:underline" style="color:var(--ink);">
+                <span>Open Planner</span>
+                <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Gamified Level & Locked-Badge Roadmap Preview -->
+          <div class="xl:col-span-2 theme-card rounded-2xl p-5 border">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-base font-bold tracking-tight" style="color:var(--ink);">Level &amp; Milestone Roadmap</h2>
+                <p class="text-xs mt-0.5" style="color:var(--ink-subtle);">Earn real XP from focus sessions, daily priorities (+15 XP), and clean limit days (+20 XP)</p>
+              </div>
+              <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl border flex-shrink-0" style="background:var(--surface-muted); border-color:var(--border);">
+                <span id="roadmapLevelBadge" class="text-xs font-extrabold px-2 py-0.5 rounded-md tabular-nums" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">LVL 1</span>
+                <span id="roadmapRankLabel" class="text-xs font-bold" style="color:var(--ink);">Focus Novice</span>
+                <span id="roadmapXpText" class="text-xs font-semibold tabular-nums" style="color:var(--pri);">0 XP</span>
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <div class="flex items-center justify-between text-[11px] font-semibold mb-1.5" style="color:var(--ink-muted);">
+                <span>Progress to next level</span>
+                <span id="roadmapNextLevelLabel" class="tabular-nums">0 / 100 XP</span>
+              </div>
+              <div class="w-full h-2 rounded-full overflow-hidden" style="background:var(--border);">
+                <div id="roadmapXpBar" class="h-full rounded-full transition-all duration-500" style="width:0%; background:var(--prod);"></div>
+              </div>
+            </div>
+
+            <div id="badgeRoadmapGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <!-- Populated dynamically with locked/unlocked progress bars -->
+            </div>
+          </div>
+
         </div>
 
         <!-- GREEN GROVE CARD -->
@@ -1137,13 +1442,130 @@
 
       </section>
 
-      <!-- ══════════════ TAB 2: ANALYTICS DETAIL ══════════════ -->
+      <!-- ══════════════ TAB 2: DAILY PRIORITIES WORKSPACE ══════════════ -->
+      <section id="tab-priorities" class="tab-content space-y-5">
+
+        <!-- Priorities Progress Header -->
+        <div class="overview-card p-5 sm:p-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full" style="background:var(--pri-light); color:var(--pri);" id="prioritiesDateLabel">Today</span>
+                <span class="text-[11px] font-semibold" style="color:var(--prod);">+15 XP per completed priority</span>
+              </div>
+              <h2 class="text-lg sm:text-xl font-extrabold tracking-tight" style="color:var(--ink);">Daily Priorities Planner</h2>
+              <p class="text-xs mt-0.5" style="color:var(--ink-subtle);">Pick your top 3&ndash;5 priorities for today. Each day resets cleanly while preserving your historical completion record.</p>
+            </div>
+            <div class="flex items-center gap-4 px-4 py-3 rounded-xl border flex-shrink-0" style="background:var(--surface-muted); border-color:var(--border);">
+              <div>
+                <div class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--ink-subtle);">Today&rsquo;s Progress</div>
+                <div id="prioritiesFullSummary" class="text-base font-extrabold tabular-nums mt-0.5" style="color:var(--ink);">0/0 Completed Today</div>
+              </div>
+              <span id="prioritiesPctBadge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg tabular-nums" style="background:var(--prod-light); color:var(--prod);">0%</span>
+            </div>
+          </div>
+          <div class="w-full h-2 rounded-full overflow-hidden" style="background:var(--border);">
+            <div id="prioritiesFullBar" class="h-full rounded-full transition-all duration-500" style="width:0%; background:var(--prod);"></div>
+          </div>
+        </div>
+
+        <!-- Add Priority Form Card -->
+        <div class="theme-card rounded-2xl p-5 sm:p-6 border">
+          <h3 class="text-sm font-bold tracking-tight mb-3" style="color:var(--ink);">Add Priority Task</h3>
+          <form id="fullPriorityForm" onsubmit="submitFullPriority(event)" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-5">
+              <label for="priorityTitleInput" class="block text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color:var(--ink-subtle);">Task Title</label>
+              <input type="text" id="priorityTitleInput" required maxlength="200" placeholder="e.g. Finish system architecture draft"
+                     class="w-full px-3.5 py-2 text-xs rounded-[10px] border focus:outline-none" />
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="priorityLevelSelect" class="block text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color:var(--ink-subtle);">Priority Level</label>
+              <select id="priorityLevelSelect" class="w-full px-3 py-2 text-xs font-semibold rounded-[10px] border focus:outline-none">
+                <option value="high">High</option>
+                <option value="medium" selected>Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="priorityDurationInput" class="block text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color:var(--ink-subtle);">Target (mins)</label>
+              <input type="number" id="priorityDurationInput" min="1" max="600" placeholder="Optional (e.g. 45)"
+                     class="w-full px-3 py-2 text-xs rounded-[10px] border focus:outline-none tabular-nums" />
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="priorityCategoryInput" class="block text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color:var(--ink-subtle);">Category</label>
+              <input type="text" id="priorityCategoryInput" list="priorityCategorySuggestions" maxlength="60" placeholder="Optional (e.g. Study)"
+                     class="w-full px-3 py-2 text-xs rounded-[10px] border focus:outline-none" />
+              <datalist id="priorityCategorySuggestions">
+                <option value="Deep Work"></option>
+                <option value="Study"></option>
+                <option value="Engineering"></option>
+                <option value="Planning"></option>
+                <option value="Health"></option>
+              </datalist>
+            </div>
+
+            <div class="md:col-span-1">
+              <button type="submit" class="w-full py-2 px-3 rounded-[10px] text-xs font-semibold transition" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">
+                Add
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Today's Priorities Checklist + Recent Days History -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div class="xl:col-span-2 theme-card rounded-2xl p-5 sm:p-6 border">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-base font-bold tracking-tight" style="color:var(--ink);">Today&rsquo;s Focus List</h3>
+                <p class="text-xs mt-0.5" style="color:var(--ink-subtle);">Check off priorities as you complete them or edit target blocks</p>
+              </div>
+              <span id="prioritiesRecommendedHint" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full" style="background:var(--surface-muted); color:var(--ink-muted);">0 tasks</span>
+            </div>
+            <div id="prioritiesFullList" class="space-y-2.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="theme-card rounded-2xl p-5 sm:p-6 border">
+            <h3 class="text-sm font-bold tracking-tight mb-1" style="color:var(--ink);">Past Completion History</h3>
+            <p class="text-xs mb-4" style="color:var(--ink-subtle);">Daily priority records preserved across previous dates</p>
+            <div id="prioritiesAllTimeStat" class="p-3.5 rounded-xl border mb-4 flex items-center justify-between" style="background:var(--surface-muted); border-color:var(--border);">
+              <span class="text-xs font-semibold" style="color:var(--ink-muted);">All-Time Completed</span>
+              <span id="prioritiesAllTimeCount" class="text-base font-extrabold tabular-nums" style="color:var(--prod);">0</span>
+            </div>
+            <div id="prioritiesPastDaysContainer" class="space-y-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ══════════════ TAB 3: ANALYTICS DETAIL ══════════════ -->
       <section id="tab-analytics" class="tab-content space-y-5">
         <div class="theme-card rounded-2xl p-5 sm:p-6 border">
-          <h2 class="text-base sm:text-lg font-bold tracking-tight mb-1" style="color:var(--ink);">Comprehensive Activity Logs</h2>
-          <p class="text-xs mb-5" style="color:var(--ink-subtle);">Detailed domain breakdown logged by the Driftless Chrome extension.</p>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold tracking-tight mb-1" style="color:var(--ink);">Comprehensive Activity Logs</h2>
+              <p class="text-xs" style="color:var(--ink-subtle);">Detailed domain breakdown logged by the Driftless Chrome extension.</p>
+            </div>
+            <button type="button" onclick="loadData()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border self-start sm:self-auto" style="background:var(--surface-muted); border-color:var(--border); color:var(--ink);">Refresh Logs</button>
+          </div>
 
-          <div class="overflow-x-auto">
+          <div id="analyticsEmptyCard" class="hidden p-8 mb-4 rounded-xl border text-center" style="background:var(--surface-muted); border-color:var(--border);">
+            <div class="w-10 h-10 rounded-full border mx-auto mb-2.5 flex items-center justify-center" style="background:var(--card); border-color:var(--border); color:var(--pri);">
+              <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            </div>
+            <div class="text-sm font-bold" style="color:var(--ink);">No Domain Activity Synced Today</div>
+            <p class="text-xs mt-1 max-w-md mx-auto" style="color:var(--ink-subtle);">Pair the Driftless Chrome extension with your sync token and browse normally to inspect domain categories and durations here.</p>
+            <button type="button" onclick="copyApiToken(this)" class="mt-3 px-4 py-1.5 rounded-lg text-xs font-semibold" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">Copy Extension Token</button>
+          </div>
+
+          <div class="overflow-x-auto" id="analyticsTableWrap">
             <table class="w-full text-left text-sm">
               <thead>
                 <tr class="border-b text-[11px] font-bold uppercase tracking-wider" style="border-color:var(--border); color:var(--ink-subtle);">
@@ -1334,6 +1756,9 @@
               <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
               <span>Erase All Browsing Data</span>
             </button>
+            <a href="/privacy" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-[10px] border transition" style="border-color:var(--border); background:var(--card); color:var(--pri);">
+              <span>Read Privacy Policy</span>
+            </a>
           </div>
         </div>
 
@@ -1347,32 +1772,85 @@
 
   <!-- MANAGE LIMITS MODAL -->
   <div id="limitsModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm hidden" style="background:rgba(17,24,39,0.45);" role="dialog" aria-modal="true" aria-labelledby="limitsModalTitle">
-    <div class="modal-box rounded-2xl p-6 w-full max-w-lg shadow-2xl">
-      <div class="flex items-center justify-between mb-4">
+    <div class="modal-box rounded-2xl p-6 w-full max-w-xl shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
         <div>
           <h3 class="text-base font-bold tracking-tight" id="limitsModalTitle" style="color:var(--ink);">Per-Site Daily Limits</h3>
-          <p class="text-xs" style="color:var(--ink-subtle);">Configure custom minute caps per domain</p>
+          <p class="text-xs" style="color:var(--ink-subtle);">Defaults: 20m for social apps (Instagram, Facebook, X, Reddit) &middot; 30m for YouTube/video</p>
         </div>
         <button type="button" onclick="closeLimitsModal()" class="p-1.5 rounded-lg border transition" style="color:var(--ink-subtle); border-color:var(--border); background:var(--surface-muted);" aria-label="Close dialog">
           <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <!-- Add New Limit -->
-      <div class="flex gap-2 mb-4 p-3 rounded-xl border" style="background:var(--surface-muted); border-color:var(--border);">
-        <input type="text" id="modalAddDomain" placeholder="domain (e.g. youtube.com)" class="flex-1 px-3 py-1.5 text-xs rounded-lg border" />
-        <input type="number" id="modalAddMins" placeholder="mins" min="1" max="1440" class="w-20 px-3 py-1.5 text-xs rounded-lg border tabular-nums" />
-        <button type="button" onclick="submitNewLimit()" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">Add</button>
+      <!-- Add / Update Limit Form with Quick Presets -->
+      <div class="mb-4 p-3.5 rounded-xl border space-y-2.5" style="background:var(--surface-muted); border-color:var(--border);">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="modalAddDomain" oninput="onModalDomainInput()" placeholder="domain (e.g. instagram.com or youtube.com)" class="flex-1 px-3 py-2 text-xs rounded-lg border" />
+          <div class="flex items-center gap-2">
+            <input type="number" id="modalAddMins" placeholder="20" value="20" min="1" max="1440" class="w-20 px-3 py-2 text-xs rounded-lg border tabular-nums font-semibold" />
+            <button type="button" onclick="submitNewLimit()" class="px-4 py-2 text-xs font-semibold rounded-lg flex-shrink-0" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">Save Limit</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" id="modalPresetChips">
+          <span class="text-[10.5px] font-semibold mr-1" style="color:var(--ink-subtle);">Quick presets:</span>
+          <button type="button" class="preset-chip" data-mins="15" onclick="selectModalLimitPreset(15, this)">15m</button>
+          <button type="button" class="preset-chip active" data-mins="20" onclick="selectModalLimitPreset(20, this)">20m</button>
+          <button type="button" class="preset-chip" data-mins="30" onclick="selectModalLimitPreset(30, this)">30m</button>
+          <button type="button" class="preset-chip" data-mins="45" onclick="selectModalLimitPreset(45, this)">45m</button>
+          <button type="button" class="preset-chip" data-mins="custom" onclick="selectModalLimitPreset('custom', this)">Custom</button>
+        </div>
       </div>
 
       <!-- Existing Limits List -->
-      <div class="max-h-60 overflow-y-auto space-y-2 mb-4" id="modalLimitsList">
+      <div class="max-h-64 overflow-y-auto space-y-2 mb-4" id="modalLimitsList">
         <!-- Rendered dynamically -->
       </div>
 
       <div class="text-right">
         <button type="button" onclick="closeLimitsModal()" class="px-4 py-2 text-xs font-semibold rounded-[10px] border transition" style="color:var(--ink-muted); border-color:var(--border);">Done</button>
       </div>
+    </div>
+  </div>
+
+  <!-- EDIT PRIORITY MODAL -->
+  <div id="editPriorityModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm hidden" style="background:rgba(17,24,39,0.45);" role="dialog" aria-modal="true" aria-labelledby="editPriorityModalTitle">
+    <div class="modal-box rounded-2xl p-6 w-full max-w-md shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold tracking-tight" id="editPriorityModalTitle" style="color:var(--ink);">Edit Daily Priority</h3>
+        <button type="button" onclick="closeEditPriorityModal()" class="p-1.5 rounded-lg border transition" style="color:var(--ink-subtle); border-color:var(--border); background:var(--surface-muted);" aria-label="Close dialog">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form onsubmit="saveEditedPriority(event)" class="space-y-3">
+        <input type="hidden" id="editPriorityId" />
+        <div>
+          <label for="editPriorityTitle" class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color:var(--ink-subtle);">Title</label>
+          <input type="text" id="editPriorityTitle" required maxlength="200" class="w-full px-3 py-2 text-xs rounded-lg border" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editPriorityLevel" class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color:var(--ink-subtle);">Priority</label>
+            <select id="editPriorityLevel" class="w-full px-3 py-2 text-xs font-semibold rounded-lg border">
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label for="editPriorityDuration" class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color:var(--ink-subtle);">Target Mins</label>
+            <input type="number" id="editPriorityDuration" min="1" max="600" placeholder="Optional" class="w-full px-3 py-2 text-xs rounded-lg border tabular-nums" />
+          </div>
+        </div>
+        <div>
+          <label for="editPriorityCategory" class="block text-[11px] font-bold uppercase tracking-wider mb-1" style="color:var(--ink-subtle);">Category</label>
+          <input type="text" id="editPriorityCategory" maxlength="60" placeholder="Optional" class="w-full px-3 py-2 text-xs rounded-lg border" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEditPriorityModal()" class="px-4 py-2 text-xs font-semibold rounded-[10px] border" style="color:var(--ink-muted); border-color:var(--border);">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-[10px]" style="background:var(--pill-active-bg); color:var(--pill-active-fg);">Save Changes</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1384,6 +1862,27 @@
     let chartInstance = null;
     let currentChartType = 'bar';
     let cachedSummary = null;
+    let cachedPriorities = { date: '', items: [], today_total: 0, today_completed: 0, all_time_completed: 0, past_days: [] };
+    let modalMinsManuallyEdited = false;
+
+    const VIDEO_DEFAULT_DOMAINS = ['youtube.com', 'youtu.be', 'netflix.com', 'primevideo.com', 'hotstar.com', 'twitch.tv', 'disneyplus.com', 'crunchyroll.com', 'hulu.com', 'vimeo.com'];
+    const SOCIAL_DEFAULT_DOMAINS = ['instagram.com', 'facebook.com', 'x.com', 'twitter.com', 'reddit.com', 'tiktok.com', 'snapchat.com', 'threads.net', 'pinterest.com'];
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getDefaultLimitMinsClient(domain) {
+      const d = (domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+      if (VIDEO_DEFAULT_DOMAINS.includes(d)) return 30;
+      if (SOCIAL_DEFAULT_DOMAINS.includes(d)) return 20;
+      return 20;
+    }
 
     // Greeting helper (clean text, zero emojis)
     const hour = new Date().getHours();
@@ -1398,14 +1897,23 @@
 
       const activeSection = document.getElementById(`tab-${tab}`);
       const activeBtn = document.getElementById(`nav-btn-${tab}`);
+      const activeMobBtn = document.getElementById(`mob-nav-${tab}`);
       if (activeSection) activeSection.classList.add('active');
       if (activeBtn) activeBtn.classList.add('active');
+      if (activeMobBtn) activeMobBtn.classList.add('active');
 
-      const titles = { dashboard: 'Dashboard', analytics: 'Analytics Detail', settings: 'Settings & Rules' };
+      const titles = {
+        dashboard: 'Dashboard',
+        priorities: 'Daily Priorities',
+        analytics: 'Analytics Detail',
+        settings: 'Settings & Rules'
+      };
       document.getElementById('topBarTitle').textContent = titles[tab] || 'Dashboard';
 
       if (tab === 'settings') {
         loadCategoryOverrides();
+      } else if (tab === 'priorities') {
+        loadPrioritiesFromServer();
       }
     }
 
@@ -1413,7 +1921,66 @@
       document.getElementById('mobile-sidebar-overlay').classList.toggle('hidden');
     }
 
-    // ── Live State Banner & Loading Skeleton Helper ──────────────────────────
+    function goToAddPriority() {
+      switchMainTab('priorities');
+      setTimeout(() => {
+        const inp = document.getElementById('priorityTitleInput');
+        if (inp) inp.focus();
+      }, 60);
+    }
+
+    function focusInteractiveTimer() {
+      const card = document.getElementById('dashboardFocusTimerCard');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.style.boxShadow = '0 0 0 3px rgba(79, 70, 229, 0.25)';
+        setTimeout(() => { card.style.boxShadow = ''; }, 1600);
+      }
+    }
+
+    // ── Connection & Banner Status Helpers ────────────────────────────────────
+    function setExtensionConnectionIndicators(connected, hasUsage) {
+      const sidebarText = connected
+        ? (hasUsage ? 'Extension Connected' : 'Extension Paired')
+        : 'Extension Not Connected';
+      setSidebarSyncStatus(sidebarText, connected ? 'ok' : 'warn');
+
+      const pill = document.getElementById('overviewExtensionStatusPill');
+      const dot = document.getElementById('overviewExtDot');
+      const lbl = document.getElementById('overviewExtLabel');
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (pill && dot && lbl) {
+        if (connected) {
+          pill.style.background = 'var(--prod-light)';
+          pill.style.color = 'var(--prod)';
+          pill.style.borderColor = 'rgba(16, 185, 129, 0.28)';
+          dot.style.background = 'var(--prod)';
+          lbl.textContent = 'Extension: Connected';
+        } else {
+          pill.style.background = 'var(--soc-light)';
+          pill.style.color = isDark ? '#FBBF24' : '#B45309';
+          pill.style.borderColor = 'rgba(245, 158, 11, 0.28)';
+          dot.style.background = 'var(--soc)';
+          lbl.textContent = 'Extension: Not Connected';
+        }
+      }
+
+      const tokenBadge = document.getElementById('tokenConnectionBadge');
+      if (tokenBadge) {
+        if (connected) {
+          tokenBadge.textContent = 'Connected';
+          tokenBadge.style.background = 'var(--prod-light)';
+          tokenBadge.style.color = 'var(--prod)';
+          tokenBadge.style.borderColor = 'rgba(16, 185, 129, 0.28)';
+        } else {
+          tokenBadge.textContent = 'Not Connected';
+          tokenBadge.style.background = 'var(--soc-light)';
+          tokenBadge.style.color = isDark ? '#FBBF24' : '#B45309';
+          tokenBadge.style.borderColor = 'rgba(245, 158, 11, 0.28)';
+        }
+      }
+    }
+
     function setSidebarSyncStatus(text, tone) {
       const badge = document.getElementById('sidebarSyncBadge');
       const dot = document.getElementById('sidebarSyncDot');
@@ -1469,6 +2036,12 @@
         banner.style.color = 'var(--pri)';
         iconEl.innerHTML = `<svg class="spin-icon" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
         textEl.textContent = detailText || 'Loading live browsing data from your account...';
+      } else if (state === 'success') {
+        banner.style.background = 'var(--prod-light)';
+        banner.style.borderColor = 'rgba(16, 185, 129, 0.30)';
+        banner.style.color = 'var(--prod)';
+        iconEl.innerHTML = `<svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+        textEl.textContent = detailText || 'Update saved!';
       } else if (state === 'error') {
         banner.style.background = 'var(--ent-light)';
         banner.style.borderColor = 'rgba(244, 63, 94, 0.30)';
@@ -1483,7 +2056,7 @@
         banner.style.borderColor = 'rgba(245, 158, 11, 0.28)';
         banner.style.color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#FBBF24' : '#92400E';
         iconEl.innerHTML = `<svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
-        textEl.textContent = detailText || 'Live Data active — no browsing activity synced recently. Connect the Driftless Chrome extension to stream live usage.';
+        textEl.textContent = detailText || 'Workspace ready — pair your Driftless Chrome extension or complete a focus session below to earn your first XP.';
         actionsEl.innerHTML = `
           <button type="button" onclick="loadData()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition" style="background:var(--card); border-color:var(--border); color:var(--ink);">Refresh</button>
         `;
@@ -1500,42 +2073,42 @@
         if (!res.ok) throw new Error(`Server returned HTTP ${res.status}`);
         const data = await res.json();
         cachedSummary = data;
+        if (data.priorities) {
+          cachedPriorities = data.priorities;
+        }
         renderDashboard(data);
 
         const stats = data.stats || {};
         const weeklySecs = (data.weekly || []).reduce((acc, d) => acc + (d.total_seconds || 0), 0);
-        if ((stats.today_total_seconds || 0) === 0 && weeklySecs === 0) {
-          if ((stats.data_days_count || 0) > 0) {
-            setLiveStateBanner('stale', 'No activity synced in the last 7 days. Open Chrome with your paired Driftless extension to sync today.');
+        const hasUsage = (stats.today_total_seconds || 0) > 0 || weeklySecs > 0;
+        setExtensionConnectionIndicators(!!stats.extension_connected, hasUsage);
+
+        if (!hasUsage) {
+          if (stats.extension_connected) {
+            setLiveStateBanner('hidden');
           } else {
-            setLiveStateBanner('empty', 'Workspace ready — copy your Extension Sync Token from the sidebar and paste it into the Driftless Chrome extension to begin live tracking.');
+            setLiveStateBanner('empty', 'Extension not yet connected — follow the Quick-Start Checklist below or start a focus session now to begin earning XP.');
           }
-          setSidebarSyncStatus('Awaiting Extension Sync', 'warn');
         } else {
           setLiveStateBanner('hidden');
-          setSidebarSyncStatus('Live Sync Active', 'ok');
         }
       } catch (e) {
         console.error('Live data fetch error:', e);
         cachedSummary = null;
         renderDashboard({
-          stats: { focus_efficiency: 0, productive_seconds: 0, today_total_seconds: 0, streak: 0, today_sessions_count: 0, longest_session_minutes: 0, data_days_count: 0 },
+          stats: { focus_efficiency: 0, productive_seconds: 0, today_total_seconds: 0, streak: 0, today_sessions_count: 0, total_sessions_count: 0, longest_session_minutes: 0, data_days_count: 0, extension_connected: false },
           weekly: [],
           daily: [],
           grove: { days: [], total_grown: 0, current_streak: 0 },
           distractions: [],
+          priorities: cachedPriorities,
           settings: {},
-          user: { username: USERNAME, name: DISPLAY_NAME, persona: '{{ persona|default:"student" }}', level: {{ level|default:1 }}, xp_progress: {{ xp_progress|default:0 }} }
+          user: { username: USERNAME, name: DISPLAY_NAME, persona: '{{ persona|default:"student" }}', level: {{ level|default:1 }}, xp: {{ xp|default:0 }}, xp_progress: {{ xp_progress|default:0 }}, rank: '{{ rank|default:"Focus Novice"|escapejs }}', badges: [] }
         });
+        setExtensionConnectionIndicators(false, false);
         setLiveStateBanner('error', 'Could not load Live Data from the backend. Please retry.');
         setSidebarSyncStatus('Live Sync Unavailable', 'error');
       }
-    }
-
-    function getDateOffset(days) {
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      return d.toISOString().slice(0, 10);
     }
 
     function formatTimeHoursMins(mins) {
@@ -1548,82 +2121,567 @@
       return `${m}m`;
     }
 
-    // ── Priority To-Do Planner ───────────────────────────────────────────────
-    const DEFAULT_PRIORITY_TODOS = [
-      { id: 1, text: 'Complete 2h Deep Work Sprint', done: true },
-      { id: 2, text: 'Audit Distraction Limits', done: false },
-      { id: 3, text: 'Protect Green Grove Streak', done: false },
-    ];
+    // ── Quick-Start Onboarding Checklist (100% Real State) ────────────────────
+    function renderQuickStartChecklist(data) {
+      const stats = (data && data.stats) || {};
+      const priorities = (data && data.priorities) || cachedPriorities || {};
 
-    function getStoredTodos() {
-      try {
-        const raw = localStorage.getItem('driftless_priority_todos');
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return DEFAULT_PRIORITY_TODOS;
+      const extDone = !!stats.extension_connected;
+      const prioDone = ((priorities.all_time_total || 0) > 0) || ((priorities.today_total || 0) > 0);
+      const sessDone = (stats.total_sessions_count || 0) > 0 || (stats.today_sessions_count || 0) > 0;
+
+      const completed = (extDone ? 1 : 0) + (prioDone ? 1 : 0) + (sessDone ? 1 : 0);
+      const pct = Math.round((completed / 3) * 100);
+
+      const progText = document.getElementById('quickStartProgressText');
+      const progBar = document.getElementById('quickStartProgressBar');
+      if (progText) {
+        progText.textContent = `${completed}/3 Completed`;
+        progText.style.background = completed === 3 ? 'var(--prod-light)' : 'var(--pri-light)';
+        progText.style.color = completed === 3 ? 'var(--prod)' : 'var(--pri)';
+      }
+      if (progBar) progBar.style.width = `${pct}%`;
+
+      const checkSvg = `<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+      const setStepUI = (stepId, iconId, num, done, btnId, doneLabel, pendingLabel) => {
+        const step = document.getElementById(stepId);
+        const icon = document.getElementById(iconId);
+        const btn = document.getElementById(btnId);
+        if (step) step.classList.toggle('done', done);
+        if (icon) {
+          if (done) {
+            icon.innerHTML = checkSvg;
+            icon.style.background = 'var(--prod)';
+            icon.style.borderColor = 'var(--prod)';
+            icon.style.color = '#FFFFFF';
+          } else {
+            icon.textContent = String(num);
+            icon.style.background = 'var(--card)';
+            icon.style.borderColor = 'var(--border)';
+            icon.style.color = 'var(--ink-muted)';
+          }
+        }
+        if (btn) {
+          btn.textContent = done ? doneLabel : pendingLabel;
+        }
+      };
+
+      setStepUI('qsStepExtension', 'qsIconExtension', 1, extDone, 'qsBtnExtension', 'Extension Connected', 'Copy Extension Token');
+      setStepUI('qsStepPriority', 'qsIconPriority', 2, prioDone, 'qsBtnPriority', 'Manage Priorities', 'Add Priority');
+      setStepUI('qsStepSession', 'qsIconSession', 3, sessDone, 'qsBtnSession', 'Start Another Session', 'Start Focus Timer');
     }
 
-    function saveStoredTodos(todos) {
+    // ── Interactive Dashboard Focus Timer (Persisted + Real XP on Completion) ─
+    const WEB_TIMER_STORAGE_KEY = `driftless_web_timer_${USERNAME}`;
+    let webTimerInterval = null;
+    let webTimerState = { durationMin: 25, mode: 'focus', remainingSec: 1500, running: false, endTime: null };
+
+    function loadWebTimerState() {
       try {
-        localStorage.setItem('driftless_priority_todos', JSON.stringify(todos));
+        const raw = localStorage.getItem(WEB_TIMER_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.durationMin) {
+            webTimerState = {
+              durationMin: Number(parsed.durationMin) || 25,
+              mode: parsed.mode === 'break' ? 'break' : 'focus',
+              remainingSec: Number(parsed.remainingSec) >= 0 ? Number(parsed.remainingSec) : ((Number(parsed.durationMin) || 25) * 60),
+              running: !!parsed.running,
+              endTime: parsed.endTime || null,
+            };
+          }
+        }
       } catch (e) {}
-      renderTodos();
+      syncWebTimerPresetUI();
+      if (webTimerState.running && webTimerState.endTime) {
+        const diff = Math.max(0, Math.round((webTimerState.endTime - Date.now()) / 1000));
+        if (diff <= 0) {
+          completeWebTimerSession();
+          return;
+        }
+        webTimerState.remainingSec = diff;
+        startWebTimerTicker();
+      }
+      renderWebTimerUI();
     }
 
-    function renderTodos() {
-      const container = document.getElementById('todoListContainer');
-      const badge = document.getElementById('todoBadge');
+    function saveWebTimerState() {
+      try {
+        localStorage.setItem(WEB_TIMER_STORAGE_KEY, JSON.stringify(webTimerState));
+      } catch (e) {}
+    }
+
+    function syncWebTimerPresetUI() {
+      const container = document.getElementById('webTimerPresets');
       if (!container) return;
+      container.querySelectorAll('.preset-chip').forEach(chip => {
+        const m = Number(chip.dataset.mins);
+        const md = chip.dataset.mode || 'focus';
+        chip.classList.toggle('active', m === webTimerState.durationMin && md === webTimerState.mode);
+      });
+    }
 
-      const todos = getStoredTodos();
-      const completed = todos.filter(t => t.done).length;
-      if (badge) badge.textContent = `${completed}/${todos.length}`;
+    function selectWebTimerPreset(mins, mode, btnEl) {
+      if (webTimerState.running) return;
+      webTimerState = {
+        durationMin: mins,
+        mode: mode || 'focus',
+        remainingSec: mins * 60,
+        running: false,
+        endTime: null,
+      };
+      saveWebTimerState();
+      syncWebTimerPresetUI();
+      renderWebTimerUI();
+    }
 
-      if (todos.length === 0) {
-        container.innerHTML = `
-          <div class="text-[11px] text-center py-4" style="color:var(--ink-subtle);">
-            No priorities added yet.<br>Plan your day above.
-          </div>
-        `;
+    function startOrPauseWebTimer() {
+      if (webTimerState.running) {
+        const diff = webTimerState.endTime ? Math.max(0, Math.round((webTimerState.endTime - Date.now()) / 1000)) : webTimerState.remainingSec;
+        webTimerState.running = false;
+        webTimerState.remainingSec = diff;
+        webTimerState.endTime = null;
+        if (webTimerInterval) { clearInterval(webTimerInterval); webTimerInterval = null; }
+        saveWebTimerState();
+        renderWebTimerUI();
         return;
       }
 
-      container.innerHTML = todos.map(todo => `
-        <div class="todo-item ${todo.done ? 'completed' : ''}">
-          <input type="checkbox" class="todo-checkbox" ${todo.done ? 'checked' : ''} onchange="toggleTodo(${todo.id})" />
-          <span class="todo-text" title="${todo.text}">${todo.text}</span>
-          <button type="button" class="todo-delete-btn" onclick="deleteTodo(${todo.id})" title="Delete task" aria-label="Delete task">
-            <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-      `).join('');
+      if (webTimerState.remainingSec <= 0) {
+        webTimerState.remainingSec = webTimerState.durationMin * 60;
+      }
+      webTimerState.running = true;
+      webTimerState.endTime = Date.now() + (webTimerState.remainingSec * 1000);
+      saveWebTimerState();
+      startWebTimerTicker();
+      renderWebTimerUI();
     }
 
-    function addPriorityTodo(event) {
+    function resetWebTimer() {
+      if (webTimerInterval) { clearInterval(webTimerInterval); webTimerInterval = null; }
+      webTimerState.running = false;
+      webTimerState.endTime = null;
+      webTimerState.remainingSec = webTimerState.durationMin * 60;
+      saveWebTimerState();
+      renderWebTimerUI();
+    }
+
+    function startWebTimerTicker() {
+      if (webTimerInterval) clearInterval(webTimerInterval);
+      webTimerInterval = setInterval(() => {
+        if (!webTimerState.running || !webTimerState.endTime) return;
+        const diff = Math.max(0, Math.round((webTimerState.endTime - Date.now()) / 1000));
+        webTimerState.remainingSec = diff;
+        renderWebTimerUI();
+        if (diff <= 0) {
+          completeWebTimerSession();
+        }
+      }, 1000);
+    }
+
+    async function completeWebTimerSession() {
+      if (webTimerInterval) { clearInterval(webTimerInterval); webTimerInterval = null; }
+      const completedMins = webTimerState.durationMin || 25;
+      const wasFocus = webTimerState.mode !== 'break';
+      webTimerState.running = false;
+      webTimerState.endTime = null;
+      webTimerState.remainingSec = completedMins * 60;
+      saveWebTimerState();
+      renderWebTimerUI();
+
+      if (!wasFocus) {
+        setLiveStateBanner('success', '5-minute break complete — ready for your next focus session.');
+        setTimeout(() => loadData(), 3000);
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/sessions/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Token ' + API_TOKEN },
+          body: JSON.stringify({ duration_minutes: completedMins })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.gamification) renderGamification(data.gamification);
+          setLiveStateBanner('success', `Focus session logged (${completedMins}m)! You earned +${completedMins} real XP.`);
+          setTimeout(() => loadData(), 2500);
+        }
+      } catch (e) {
+        console.error('Failed to record completed focus session:', e);
+      }
+    }
+
+    function renderWebTimerUI() {
+      const display = document.getElementById('webTimerDisplay');
+      const bar = document.getElementById('webTimerProgressBar');
+      const badge = document.getElementById('webTimerPhaseBadge');
+      const status = document.getElementById('webTimerStatusText');
+      const startBtn = document.getElementById('webTimerStartBtn');
+
+      const totalSec = Math.max(1, webTimerState.durationMin * 60);
+      const rem = Math.max(0, Math.floor(webTimerState.remainingSec));
+      const m = Math.floor(rem / 60);
+      const s = rem % 60;
+      if (display) display.textContent = `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+
+      const elapsedPct = Math.min(100, Math.max(0, Math.round(((totalSec - rem) / totalSec) * 100)));
+      if (bar) {
+        bar.style.width = `${elapsedPct}%`;
+        bar.style.background = webTimerState.mode === 'break' ? 'var(--prod)' : 'var(--pri)';
+      }
+
+      if (badge) {
+        badge.textContent = webTimerState.mode === 'break'
+          ? `Break · ${webTimerState.durationMin}m`
+          : `Focus · ${webTimerState.durationMin}m`;
+      }
+
+      if (status) {
+        if (webTimerState.running) {
+          status.textContent = webTimerState.mode === 'break'
+            ? 'Rest phase running...'
+            : `Deep work active · +${webTimerState.durationMin} XP on completion`;
+        } else if (rem < totalSec && rem > 0) {
+          status.textContent = 'Paused — resume when ready';
+        } else {
+          status.textContent = webTimerState.mode === 'break'
+            ? 'Take a quick rest between focus sprints'
+            : `Ready to start · +${webTimerState.durationMin} XP on completion`;
+        }
+      }
+
+      if (startBtn) {
+        startBtn.textContent = webTimerState.running ? 'Pause' : (rem < totalSec && rem > 0 ? 'Resume' : 'Start Session');
+      }
+    }
+
+    // ── Database-Persisted Daily Priorities (Sidebar + Overview + Full Tab) ──
+    function priorityBadgeHtml(level) {
+      const p = (level || 'medium').toLowerCase();
+      const label = p === 'high' ? 'High' : (p === 'low' ? 'Low' : 'Medium');
+      return `<span class="priority-badge-${p} text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">${label}</span>`;
+    }
+
+    function renderAllPriorityViews(payload) {
+      if (payload) cachedPriorities = payload;
+      const items = cachedPriorities.items || [];
+      const total = cachedPriorities.today_total !== undefined ? cachedPriorities.today_total : items.length;
+      const completed = cachedPriorities.today_completed !== undefined ? cachedPriorities.today_completed : items.filter(t => t.is_completed).length;
+      const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+      // Badges across Sidebar + Nav
+      const todoBadge = document.getElementById('todoBadge');
+      const navBadge = document.getElementById('navPrioritiesBadge');
+      if (todoBadge) todoBadge.textContent = `${completed}/${total}`;
+      if (navBadge) navBadge.textContent = `${completed}/${total}`;
+
+      // 1. Compact Sidebar List
+      const sideContainer = document.getElementById('todoListContainer');
+      if (sideContainer) {
+        if (items.length === 0) {
+          sideContainer.innerHTML = `
+            <div class="text-[11px] text-center py-3" style="color:var(--ink-subtle);">
+              No priorities added today.<br>Add one above or open planner.
+            </div>
+          `;
+        } else {
+          sideContainer.innerHTML = items.map(todo => `
+            <div class="todo-item ${todo.is_completed ? 'completed' : ''}">
+              <input type="checkbox" class="todo-checkbox" ${todo.is_completed ? 'checked' : ''} onchange="togglePriorityComplete(${todo.id}, this.checked)" aria-label="Toggle ${escapeHtml(todo.title)}" />
+              <span class="todo-text" title="${escapeHtml(todo.title)}">${escapeHtml(todo.title)}</span>
+              <button type="button" class="todo-delete-btn" onclick="deletePriorityTask(${todo.id})" title="Delete task" aria-label="Delete task">
+                <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          `).join('');
+        }
+      }
+
+      // 2. Overview Compact Preview Widget
+      const ovCount = document.getElementById('overviewPrioritiesCount');
+      const ovBar = document.getElementById('overviewPrioritiesBar');
+      const ovList = document.getElementById('overviewPrioritiesList');
+      if (ovCount) ovCount.textContent = `${completed}/${total} Done`;
+      if (ovBar) ovBar.style.width = `${pct}%`;
+      if (ovList) {
+        if (items.length === 0) {
+          ovList.innerHTML = `
+            <div class="p-4 rounded-xl border text-center text-xs" style="background:var(--surface-muted); border-color:var(--border); color:var(--ink-subtle);">
+              No priorities scheduled for today yet. Add 3&ndash;5 key tasks to earn +15 XP each on completion.
+            </div>
+          `;
+        } else {
+          ovList.innerHTML = items.slice(0, 4).map(t => `
+            <div class="priority-row px-3 py-2.5 flex items-center justify-between gap-2.5 ${t.is_completed ? 'completed' : ''}">
+              <label class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
+                <input type="checkbox" class="todo-checkbox" ${t.is_completed ? 'checked' : ''} onchange="togglePriorityComplete(${t.id}, this.checked)" />
+                <span class="priority-title-text text-xs font-semibold truncate" style="color:var(--ink);">${escapeHtml(t.title)}</span>
+              </label>
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                ${t.target_minutes ? `<span class="text-[10.5px] font-semibold tabular-nums" style="color:var(--ink-subtle);">${t.target_minutes}m</span>` : ''}
+                ${priorityBadgeHtml(t.priority)}
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      // 3. Dedicated Daily Priorities Tab
+      const fullSummary = document.getElementById('prioritiesFullSummary');
+      const fullPct = document.getElementById('prioritiesPctBadge');
+      const fullBar = document.getElementById('prioritiesFullBar');
+      const dateLbl = document.getElementById('prioritiesDateLabel');
+      const hintEl = document.getElementById('prioritiesRecommendedHint');
+      const fullList = document.getElementById('prioritiesFullList');
+      const allTimeEl = document.getElementById('prioritiesAllTimeCount');
+      const pastContainer = document.getElementById('prioritiesPastDaysContainer');
+
+      if (dateLbl && cachedPriorities.date) {
+        const dt = new Date(cachedPriorities.date + 'T00:00:00');
+        dateLbl.textContent = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      }
+      if (fullSummary) fullSummary.textContent = `${completed}/${total} Completed Today`;
+      if (fullPct) fullPct.textContent = `${pct}%`;
+      if (fullBar) fullBar.style.width = `${pct}%`;
+      if (hintEl) hintEl.textContent = `${total} task${total === 1 ? '' : 's'} today`;
+      if (allTimeEl) allTimeEl.textContent = String(cachedPriorities.all_time_completed || 0);
+
+      if (fullList) {
+        if (items.length === 0) {
+          fullList.innerHTML = `
+            <div class="p-8 rounded-xl border text-center" style="background:var(--surface-muted); border-color:var(--border);">
+              <div class="text-sm font-bold" style="color:var(--ink);">Start Today With Clarity</div>
+              <p class="text-xs mt-1 max-w-md mx-auto" style="color:var(--ink-subtle);">Add your top 3&ndash;5 priorities above with priority level, optional duration, and category. Completed tasks award +15 XP toward your level.</p>
+            </div>
+          `;
+        } else {
+          fullList.innerHTML = items.map(t => `
+            <div class="priority-row p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${t.is_completed ? 'completed' : ''}">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                <input type="checkbox" class="todo-checkbox mt-0.5" ${t.is_completed ? 'checked' : ''} onchange="togglePriorityComplete(${t.id}, this.checked)" aria-label="Mark ${escapeHtml(t.title)} complete" />
+                <div class="min-w-0 flex-1">
+                  <div class="priority-title-text text-sm font-bold break-words" style="color:var(--ink);">${escapeHtml(t.title)}</div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    ${priorityBadgeHtml(t.priority)}
+                    ${t.target_minutes ? `<span class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full border tabular-nums" style="background:var(--card); border-color:var(--border); color:var(--ink-muted);">${t.target_minutes}m target</span>` : ''}
+                    ${t.category ? `<span class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full border" style="background:var(--card); border-color:var(--border); color:var(--ink-muted);">${escapeHtml(t.category)}</span>` : ''}
+                    <span class="text-[10.5px] font-semibold" style="color:${t.is_completed ? 'var(--prod)' : 'var(--ink-subtle)'};">${t.is_completed ? '+15 XP Earned' : '+15 XP'}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0 self-end sm:self-center">
+                <button type="button" onclick="openEditPriorityModal(${t.id})" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition" style="background:var(--card); border-color:var(--border); color:var(--ink-muted);">Edit</button>
+                <button type="button" onclick="deletePriorityTask(${t.id})" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition" style="background:var(--ent-light); border-color:rgba(244,63,94,0.25); color:var(--ent);">Delete</button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      if (pastContainer) {
+        const past = cachedPriorities.past_days || [];
+        if (past.length === 0) {
+          pastContainer.innerHTML = `<div class="text-xs p-3 rounded-xl border text-center" style="background:var(--surface-muted); border-color:var(--border); color:var(--ink-subtle);">No previous days recorded yet.</div>`;
+        } else {
+          pastContainer.innerHTML = past.map(day => `
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl border text-xs tabular-nums" style="background:var(--surface-muted); border-color:var(--border);">
+              <span class="font-semibold" style="color:var(--ink);">${escapeHtml(day.formatted_date || day.date)}</span>
+              <span class="font-bold" style="color:var(--prod);">${day.completed_tasks}/${day.total_tasks} done</span>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    async function loadPrioritiesFromServer() {
+      try {
+        const res = await fetch('/api/priorities/', {
+          headers: { 'Authorization': 'Token ' + API_TOKEN }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.gamification) renderGamification(data.gamification);
+        renderAllPriorityViews(data);
+        if (cachedSummary) {
+          cachedSummary.priorities = data;
+          renderQuickStartChecklist(cachedSummary);
+        }
+      } catch (e) {
+        console.error('Failed to load priorities:', e);
+      }
+    }
+
+    async function createPriorityRequest(payload) {
+      const res = await fetch('/api/priorities/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Token ' + API_TOKEN },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Could not save priority.');
+      }
+      const created = await res.json();
+      if (created.gamification) renderGamification(created.gamification);
+      await loadPrioritiesFromServer();
+    }
+
+    async function addPriorityTodo(event) {
       if (event) event.preventDefault();
       const input = document.getElementById('todoInput');
       if (!input) return;
-      const text = input.value.trim();
-      if (!text) return;
-
-      const todos = getStoredTodos();
-      todos.push({ id: Date.now(), text: text, done: false });
-      saveStoredTodos(todos);
+      const title = input.value.trim();
+      if (!title) return;
       input.value = '';
+      try {
+        await createPriorityRequest({ title, priority: 'medium' });
+      } catch (e) {
+        alert(e.message);
+      }
     }
 
-    function toggleTodo(id) {
-      const todos = getStoredTodos().map(t => (t.id === id ? { ...t, done: !t.done } : t));
-      saveStoredTodos(todos);
+    async function submitFullPriority(event) {
+      if (event) event.preventDefault();
+      const titleEl = document.getElementById('priorityTitleInput');
+      const levelEl = document.getElementById('priorityLevelSelect');
+      const durEl = document.getElementById('priorityDurationInput');
+      const catEl = document.getElementById('priorityCategoryInput');
+      const title = titleEl ? titleEl.value.trim() : '';
+      if (!title) return;
+
+      const payload = {
+        title,
+        priority: levelEl ? levelEl.value : 'medium',
+        category: catEl ? catEl.value.trim() : '',
+      };
+      const dur = durEl && durEl.value ? parseInt(durEl.value, 10) : null;
+      if (dur && dur > 0) payload.target_minutes = dur;
+
+      try {
+        await createPriorityRequest(payload);
+        if (titleEl) titleEl.value = '';
+        if (durEl) durEl.value = '';
+        if (catEl) catEl.value = '';
+      } catch (e) {
+        alert(e.message);
+      }
     }
 
-    function deleteTodo(id) {
-      const todos = getStoredTodos().filter(t => t.id !== id);
-      saveStoredTodos(todos);
+    async function togglePriorityComplete(id, isCompleted) {
+      try {
+        const res = await fetch(`/api/priorities/${id}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Token ' + API_TOKEN },
+          body: JSON.stringify({ is_completed: !!isCompleted })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.gamification) renderGamification(data.gamification);
+        await loadPrioritiesFromServer();
+      } catch (e) {
+        console.error('Failed to toggle priority:', e);
+      }
     }
 
-    // ── Dynamic Sidebar Gamification Renderer (Live User Progress Only) ────────
+    async function deletePriorityTask(id) {
+      try {
+        const res = await fetch(`/api/priorities/${id}/`, {
+          method: 'DELETE',
+          headers: { 'Authorization': 'Token ' + API_TOKEN }
+        });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        if (data.gamification) renderGamification(data.gamification);
+        await loadPrioritiesFromServer();
+      } catch (e) {
+        console.error('Failed to delete priority:', e);
+      }
+    }
+
+    function openEditPriorityModal(id) {
+      const item = (cachedPriorities.items || []).find(t => t.id === id);
+      if (!item) return;
+      document.getElementById('editPriorityId').value = String(item.id);
+      document.getElementById('editPriorityTitle').value = item.title || '';
+      document.getElementById('editPriorityLevel').value = item.priority || 'medium';
+      document.getElementById('editPriorityDuration').value = item.target_minutes || '';
+      document.getElementById('editPriorityCategory').value = item.category || '';
+      document.getElementById('editPriorityModal').classList.remove('hidden');
+    }
+
+    function closeEditPriorityModal() {
+      document.getElementById('editPriorityModal').classList.add('hidden');
+    }
+
+    async function saveEditedPriority(event) {
+      event.preventDefault();
+      const id = document.getElementById('editPriorityId').value;
+      const title = document.getElementById('editPriorityTitle').value.trim();
+      const priority = document.getElementById('editPriorityLevel').value;
+      const durVal = document.getElementById('editPriorityDuration').value;
+      const category = document.getElementById('editPriorityCategory').value.trim();
+      if (!id || !title) return;
+
+      const body = {
+        title,
+        priority,
+        target_minutes: durVal ? parseInt(durVal, 10) : null,
+        category,
+      };
+      try {
+        const res = await fetch(`/api/priorities/${id}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Token ' + API_TOKEN },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error('Update failed');
+        const updated = await res.json();
+        if (updated.gamification) renderGamification(updated.gamification);
+        closeEditPriorityModal();
+        await loadPrioritiesFromServer();
+      } catch (e) {
+        alert('Could not update priority: ' + e.message);
+      }
+    }
+
+    // ── Dynamic Gamification Sidebar + Roadmap Renderer (Real Actions Only) ──
+    function badgeIconSvg(key) {
+      if (key === 'first_focus') {
+        return `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+      }
+      if (key === 'priority_pro') {
+        return `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+      }
+      if (key === 'zen_master') {
+        return `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+      }
+      if (key === 'deep_worker') {
+        return `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54"/></svg>`;
+      }
+      return `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`;
+    }
+
+    function fallbackBadgeSpecs(u) {
+      return [
+        { key: 'first_focus', title: 'First Focus', short_rule: '1 Session', criteria: 'Complete 1 focus session', unlocked: !!u.has_first_focus, current: u.has_first_focus ? 1 : 0, target: 1, unit: 'session' },
+        { key: 'priority_pro', title: 'Priority Pro', short_rule: '3 Priorities', criteria: 'Complete 3 daily priorities', unlocked: !!u.has_priority_pro, current: u.has_priority_pro ? 3 : 0, target: 3, unit: 'tasks' },
+        { key: 'iron_will', title: 'Iron Will', short_rule: '1 Clean Day', criteria: 'Stay within site limits for 1 tracked day', unlocked: !!u.has_iron_will, current: u.has_iron_will ? 1 : 0, target: 1, unit: 'day' },
+        { key: 'deep_worker', title: 'Deep Worker', short_rule: '2h Focus', criteria: 'Log 120 minutes of focus sessions', unlocked: !!u.has_deep_worker, current: u.has_deep_worker ? 120 : 0, target: 120, unit: 'min' },
+        { key: 'zen_master', title: 'Zen Master', short_rule: '10d Streak', criteria: 'Maintain a 10-day clean streak', unlocked: !!u.has_zen_master, current: u.has_zen_master ? 10 : 0, target: 10, unit: 'days' },
+      ];
+    }
+
     function renderGamification(userData) {
+      const u = userData || {};
+      const lvl = Number(u.level || 1);
+      const totalXp = Number(u.xp || 0);
+      const xpPct = Math.max(0, Math.min(100, Number(u.xp_progress !== undefined ? u.xp_progress : (totalXp % 100))));
+      const rank = u.rank || (lvl >= 5 ? 'Focus Adept' : (lvl >= 3 ? 'Attention Architect' : (lvl === 2 ? 'Habit Builder' : 'Focus Novice')));
+      const badges = (Array.isArray(u.badges) && u.badges.length > 0) ? u.badges : fallbackBadgeSpecs(u);
+      const unlockedCount = badges.filter(b => !!b.unlocked).length;
+
       const lvlEl = document.getElementById('sidebarUserLevel');
       const rankEl = document.getElementById('sidebarUserRank');
       const xpRatioEl = document.getElementById('sidebarXpRatio');
@@ -1631,16 +2689,8 @@
       const badgesCountEl = document.getElementById('sidebarBadgesCount');
       const badgesGridEl = document.getElementById('sidebarBadgesGrid');
 
-      const u = userData || {};
-      const lvl = Number(u.level || 1);
-      const xpPct = Math.max(0, Math.min(100, Number(u.xp_progress || 0)));
-      const hasZen = !!u.has_zen_master;
-      const hasDeep = !!u.has_deep_worker;
-      const hasIron = !!u.has_iron_will;
-      const unlockedCount = (hasZen ? 1 : 0) + (hasDeep ? 1 : 0) + (hasIron ? 1 : 0);
-
       if (lvlEl) lvlEl.textContent = `LVL ${lvl}`;
-      if (rankEl) rankEl.textContent = lvl >= 5 ? 'Focus Adept' : (lvl >= 3 ? 'Focused Builder' : 'Novice');
+      if (rankEl) rankEl.textContent = rank;
       if (xpRatioEl) xpRatioEl.textContent = `${xpPct}% XP`;
       if (xpBarEl) {
         xpBarEl.style.width = `${xpPct}%`;
@@ -1652,36 +2702,73 @@
         badgesCountEl.style.color = unlockedCount > 0 ? 'var(--prod)' : 'var(--ink-subtle)';
       }
 
+      const lockSvg = `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+
       if (badgesGridEl) {
-        const lockSvg = `<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
-        const zenCard = hasZen
-          ? `<div class="milestone-badge badge-amber" title="Zen Master: 10-Day Focus Streak Maintained">
-               <div class="milestone-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></div>
-               <div class="badge-title">Zen Master</div><div class="badge-desc">10d Streak</div>
-             </div>`
-          : `<div class="milestone-badge badge-locked" title="Locked: Maintain a 10-day focus streak to unlock Zen Master">
-               <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
-               <div class="badge-title" style="color:var(--ink-subtle);">Locked</div><div class="badge-desc">10d Streak</div>
-             </div>`;
-        const deepCard = hasDeep
-          ? `<div class="milestone-badge badge-indigo" title="Deep Worker: 2+ Hours of Undistracted Focus">
-               <div class="milestone-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54"/></svg></div>
-               <div class="badge-title">Deep Worker</div><div class="badge-desc">2h Focus</div>
-             </div>`
-          : `<div class="milestone-badge badge-locked" title="Locked: Complete 2+ hours of deep work to unlock Deep Worker">
-               <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
-               <div class="badge-title" style="color:var(--ink-subtle);">Locked</div><div class="badge-desc">2h Focus</div>
-             </div>`;
-        const ironCard = hasIron
-          ? `<div class="milestone-badge badge-emerald" title="Iron Will: Protected Against Distracting Sites">
-               <div class="milestone-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
-               <div class="badge-title">Iron Will</div><div class="badge-desc">Site Shield</div>
-             </div>`
-          : `<div class="milestone-badge badge-locked" title="Locked: Defend against distracting sites to unlock Iron Will">
-               <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
-               <div class="badge-title" style="color:var(--ink-subtle);">Locked</div><div class="badge-desc">Site Shield</div>
-             </div>`;
-        badgesGridEl.innerHTML = zenCard + deepCard + ironCard;
+        const toneMap = { first_focus: 'badge-indigo', priority_pro: 'badge-emerald', iron_will: 'badge-emerald', deep_worker: 'badge-indigo', zen_master: 'badge-amber' };
+        badgesGridEl.innerHTML = badges.slice(0, 3).map(b => {
+          if (b.unlocked) {
+            return `
+              <div class="milestone-badge ${toneMap[b.key] || 'badge-indigo'}" title="${escapeHtml(b.title)}: ${escapeHtml(b.criteria)}">
+                <div class="milestone-icon" aria-hidden="true">${badgeIconSvg(b.key)}</div>
+                <div class="badge-title">${escapeHtml(b.title)}</div><div class="badge-desc">${escapeHtml(b.short_rule)}</div>
+              </div>
+            `;
+          }
+          return `
+            <div class="milestone-badge badge-locked" title="Locked: ${escapeHtml(b.criteria)} (${b.current}/${b.target})">
+              <div class="milestone-icon" aria-hidden="true">${lockSvg}</div>
+              <div class="badge-title" style="color:var(--ink-subtle);">${escapeHtml(b.title)}</div><div class="badge-desc">${b.current}/${b.target}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Overview Roadmap Card
+      const rLvl = document.getElementById('roadmapLevelBadge');
+      const rRank = document.getElementById('roadmapRankLabel');
+      const rXpText = document.getElementById('roadmapXpText');
+      const rNextLbl = document.getElementById('roadmapNextLevelLabel');
+      const rXpBar = document.getElementById('roadmapXpBar');
+      const rGrid = document.getElementById('badgeRoadmapGrid');
+
+      if (rLvl) rLvl.textContent = `LVL ${lvl}`;
+      if (rRank) rRank.textContent = rank;
+      if (rXpText) rXpText.textContent = `${totalXp} XP Total`;
+      if (rNextLbl) rNextLbl.textContent = `${xpPct} / 100 XP to Level ${lvl + 1}`;
+      if (rXpBar) rXpBar.style.width = `${xpPct}%`;
+
+      if (rGrid) {
+        rGrid.innerHTML = badges.map(b => {
+          const pct = Math.min(100, Math.round(((b.current || 0) / Math.max(1, b.target || 1)) * 100));
+          return `
+            <div class="roadmap-badge-card p-3 flex flex-col justify-between ${b.unlocked ? 'unlocked' : 'locked'}">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+                        style="background:${b.unlocked ? 'var(--prod-light)' : 'var(--card)'}; color:${b.unlocked ? 'var(--prod)' : 'var(--ink-subtle)'}; border:1px solid var(--border);">
+                    <span class="w-3.5 h-3.5 inline-flex">${b.unlocked ? badgeIconSvg(b.key) : lockSvg}</span>
+                  </span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums"
+                        style="background:${b.unlocked ? 'var(--prod-light)' : 'var(--card)'}; color:${b.unlocked ? 'var(--prod)' : 'var(--ink-subtle)'};">
+                    ${b.unlocked ? 'Unlocked' : 'Locked'}
+                  </span>
+                </div>
+                <div class="text-xs font-bold" style="color:var(--ink);">${escapeHtml(b.title)}</div>
+                <div class="text-[11px] mt-0.5 leading-snug" style="color:var(--ink-subtle);">${escapeHtml(b.criteria)}</div>
+              </div>
+              <div class="mt-2.5">
+                <div class="flex items-center justify-between text-[10px] font-bold mb-1 tabular-nums" style="color:var(--ink-muted);">
+                  <span>Progress</span>
+                  <span>${b.current}/${b.target}${b.unit === 'min' ? 'm' : (b.unit === 'days' ? 'd' : '')}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--border);">
+                  <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${b.unlocked ? 'var(--prod)' : 'var(--pri)'};"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
       }
     }
 
@@ -1750,7 +2837,11 @@
         personaSelect.value = data.user.persona.toLowerCase();
       }
 
+      if (data.priorities) {
+        renderAllPriorityViews(data.priorities);
+      }
       renderGamification(data.user);
+      renderQuickStartChecklist(data);
       renderGrove(data.grove, streak);
 
       // Schedule Settings
@@ -1993,6 +3084,11 @@
       const othM  = weeklyData.map(d => Math.round((d.others_seconds || d.other_seconds || 0) / 60));
       const maxChartMinutes = Math.max(0, ...prodM, ...distM, ...othM);
 
+      const emptyOverlay = document.getElementById('chartEmptyState');
+      if (emptyOverlay) {
+        emptyOverlay.classList.toggle('hidden', maxChartMinutes > 0);
+      }
+
       if (chartInstance) chartInstance.destroy();
 
       const isLine = currentChartType === 'line';
@@ -2147,7 +3243,8 @@
       }
 
       container.innerHTML = distractions.map(d => {
-        const domainDisplay = d.website_url.replace('youtube.com', 'YouTube').replace('github.com', 'GitHub');
+        const safeDomain = escapeHtml(d.website_url);
+        const domainDisplay = escapeHtml(d.website_url.replace('youtube.com', 'YouTube').replace('github.com', 'GitHub'));
         const pct = d.percentage || 0;
         let barColor = 'var(--pri)';
         let statusBadge = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full" style="color:var(--ink-subtle); background:var(--surface-muted);">Normal</span>`;
@@ -2172,9 +3269,14 @@
                 <div class="h-full rounded-full progress-bar-inner" style="width:${pct}%; background:${barColor};"></div>
               </div>
             </div>
-            <div class="sm:text-right flex-shrink-0 tabular-nums">
-              <div class="text-xs font-bold" style="color:var(--ink);">${formatTimeHoursMins(d.used_minutes)} / ${formatTimeHoursMins(d.limit_minutes)}</div>
-              <div class="text-[11px] font-medium" style="color:var(--ink-subtle);">${pct}% used</div>
+            <div class="flex items-center gap-3 flex-shrink-0 tabular-nums">
+              <div class="sm:text-right">
+                <div class="text-xs font-bold" style="color:var(--ink);">${formatTimeHoursMins(d.used_minutes)} / ${formatTimeHoursMins(d.limit_minutes)}</div>
+                <div class="text-[11px] font-medium" style="color:var(--ink-subtle);">${pct}% used</div>
+              </div>
+              <button type="button" onclick="openLimitsModal('${safeDomain}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition" style="background:var(--card); border-color:var(--border); color:var(--pri);">
+                Adjust
+              </button>
             </div>
           </div>
         `;
@@ -2183,16 +3285,22 @@
 
     function renderDetailedLogs(daily) {
       const tbody = document.getElementById('detailedLogsBody');
+      const emptyCard = document.getElementById('analyticsEmptyCard');
+      const tableWrap = document.getElementById('analyticsTableWrap');
       if (!tbody) return;
       if (!daily || daily.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center" style="color:var(--ink-subtle);">No logs today yet.</td></tr>';
+        if (emptyCard) emptyCard.classList.remove('hidden');
+        if (tableWrap) tableWrap.classList.add('hidden');
+        tbody.innerHTML = '';
         return;
       }
+      if (emptyCard) emptyCard.classList.add('hidden');
+      if (tableWrap) tableWrap.classList.remove('hidden');
       tbody.innerHTML = daily.map(d => {
         const mins = Math.floor(d.total_seconds / 60);
         return `
           <tr class="border-b transition" style="border-color:var(--border);">
-            <td class="py-3 px-4 font-bold" style="color:var(--ink);">${d.website_url}</td>
+            <td class="py-3 px-4 font-bold" style="color:var(--ink);">${escapeHtml(d.website_url)}</td>
             <td class="py-3 px-4">${categoryBadgeHtml(d.category)}</td>
             <td class="py-3 px-4 tabular-nums">${formatTimeHoursMins(mins)}</td>
             <td class="py-3 px-4 font-semibold" style="color:var(--prod);">Logged</td>
@@ -2249,11 +3357,11 @@
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(API_TOKEN).then(done).catch(() => {
-          const inp = document.getElementById('tokenPreview');
+          const inp = document.getElementById('tokenField');
           if (inp) { inp.select(); document.execCommand('copy'); done(); }
         });
       } else {
-        const inp = document.getElementById('tokenPreview');
+        const inp = document.getElementById('tokenField');
         if (inp) { inp.select(); document.execCommand('copy'); done(); }
       }
     }
@@ -2274,11 +3382,51 @@
       }
     }
 
-    // ── Limits Modal Actions ─────────────────────────────────────────────────
-    function openLimitsModal() {
+    // ── Limits Modal Actions (Quick Presets + Smart 20m/30m Defaults) ────────
+    function syncModalPresetChips(activeValue) {
+      const wrap = document.getElementById('modalPresetChips');
+      if (!wrap) return;
+      wrap.querySelectorAll('.preset-chip').forEach(chip => {
+        const val = chip.dataset.mins;
+        chip.classList.toggle('active', String(val) === String(activeValue));
+      });
+    }
+
+    function selectModalLimitPreset(mins, btnEl) {
+      const minsInput = document.getElementById('modalAddMins');
+      if (mins === 'custom') {
+        modalMinsManuallyEdited = true;
+        syncModalPresetChips('custom');
+        if (minsInput) { minsInput.focus(); minsInput.select(); }
+        return;
+      }
+      modalMinsManuallyEdited = false;
+      if (minsInput) minsInput.value = String(mins);
+      syncModalPresetChips(mins);
+    }
+
+    function onModalDomainInput() {
+      if (modalMinsManuallyEdited) return;
+      const domEl = document.getElementById('modalAddDomain');
+      const minsInput = document.getElementById('modalAddMins');
+      if (!domEl || !minsInput) return;
+      const suggested = getDefaultLimitMinsClient(domEl.value);
+      minsInput.value = String(suggested);
+      syncModalPresetChips(suggested);
+    }
+
+    function openLimitsModal(preDomain) {
+      modalMinsManuallyEdited = false;
+      const domEl = document.getElementById('modalAddDomain');
+      const minsInput = document.getElementById('modalAddMins');
+      if (domEl) domEl.value = preDomain || '';
+      const defMins = preDomain ? getDefaultLimitMinsClient(preDomain) : 20;
+      if (minsInput) minsInput.value = String(defMins);
+      syncModalPresetChips(defMins);
       document.getElementById('limitsModal').classList.remove('hidden');
       loadModalLimits();
     }
+
     function closeLimitsModal() {
       document.getElementById('limitsModal').classList.add('hidden');
       loadData();
@@ -2293,34 +3441,78 @@
         if (!res.ok) throw new Error();
         const limits = await res.json();
         if (limits.length === 0) {
-          container.innerHTML = '<div class="text-xs p-3 text-center" style="color:var(--ink-subtle);">No custom limits added. Add one above.</div>';
+          container.innerHTML = '<div class="text-xs p-3 text-center" style="color:var(--ink-subtle);">No site limits saved yet. Add one above using presets (15m / 20m / 30m / 45m) or a custom cap.</div>';
           return;
         }
-        container.innerHTML = limits.map(l => `
-          <div class="flex items-center justify-between p-2.5 rounded-xl border text-xs" style="background:var(--surface-muted); border-color:var(--border);">
-            <span class="font-bold" style="color:var(--ink);">${l.domain}</span>
-            <div class="flex items-center gap-3 tabular-nums">
-              <span class="font-semibold" style="color:var(--pri);">${l.daily_limit_minutes}m/day</span>
-              <button type="button" onclick="deleteLimit(${l.id})" class="font-bold hover:underline" style="color:var(--ent);">Delete</button>
+        const presets = [15, 20, 30, 45];
+        container.innerHTML = limits.map(l => {
+          const safeDom = escapeHtml(l.domain);
+          const presetBtns = presets.map(p => `
+            <button type="button" onclick="quickUpdateLimit('${safeDom}', ${p})"
+                    class="preset-chip ${l.daily_limit_minutes === p ? 'active' : ''}"
+                    style="padding:2px 8px; font-size:10px;">${p}m</button>
+          `).join('');
+          const isCustomVal = !presets.includes(l.daily_limit_minutes);
+          return `
+            <div class="p-3 rounded-xl border text-xs space-y-2" style="background:var(--surface-muted); border-color:var(--border);">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold truncate" style="color:var(--ink);">${safeDom}</span>
+                <div class="flex items-center gap-2.5 tabular-nums flex-shrink-0">
+                  <span class="font-bold px-2 py-0.5 rounded-md" style="background:var(--pri-light); color:var(--pri);">${l.daily_limit_minutes}m/day</span>
+                  <button type="button" onclick="editCustomLimitRow('${safeDom}', ${l.daily_limit_minutes})" class="font-semibold hover:underline" style="color:var(--ink-muted);">Custom</button>
+                  <button type="button" onclick="deleteLimit(${l.id})" class="font-bold hover:underline" style="color:var(--ent);">Delete</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${presetBtns}
+                ${isCustomVal ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border" style="border-color:var(--border); color:var(--ink-muted);">Custom (${l.daily_limit_minutes}m)</span>` : ''}
+              </div>
             </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       } catch (e) {
         container.innerHTML = '<div class="text-xs p-3 text-center" style="color:var(--ink-subtle);">Unable to load limits.</div>';
       }
     }
 
-    async function submitNewLimit() {
-      const domain = document.getElementById('modalAddDomain').value.trim();
-      const mins = parseInt(document.getElementById('modalAddMins').value, 10);
-      if (!domain || !mins) return;
+    function editCustomLimitRow(domain, mins) {
+      const domEl = document.getElementById('modalAddDomain');
+      const minsEl = document.getElementById('modalAddMins');
+      modalMinsManuallyEdited = true;
+      if (domEl) domEl.value = domain;
+      if (minsEl) {
+        minsEl.value = String(mins);
+        minsEl.focus();
+        minsEl.select();
+      }
+      syncModalPresetChips([15, 20, 30, 45].includes(mins) ? mins : 'custom');
+    }
+
+    async function quickUpdateLimit(domain, mins) {
       await fetch('/api/limits/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Token ' + API_TOKEN },
         body: JSON.stringify({ domain, daily_limit_minutes: mins, enabled: true })
       });
+      loadModalLimits();
+    }
+
+    async function submitNewLimit() {
+      const domain = document.getElementById('modalAddDomain').value.trim();
+      const mins = parseInt(document.getElementById('modalAddMins').value, 10);
+      if (!domain || !mins || mins < 1 || mins > 1440) {
+        alert('Please enter a valid domain and a daily limit between 1 and 1440 minutes.');
+        return;
+      }
+      await fetch('/api/limits/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Token ' + API_TOKEN },
+        body: JSON.stringify({ domain, daily_limit_minutes: mins, enabled: true })
+      });
+      modalMinsManuallyEdited = false;
       document.getElementById('modalAddDomain').value = '';
-      document.getElementById('modalAddMins').value = '';
+      document.getElementById('modalAddMins').value = '20';
+      syncModalPresetChips(20);
       loadModalLimits();
     }
 
@@ -2423,11 +3615,21 @@
       });
     })();
 
-    // Initial boot (Live Data only)
-    renderTodos();
+    // Initial boot (Live Data only — zero hardcoded mock defaults)
+    document.getElementById('modalAddMins')?.addEventListener('input', () => {
+      modalMinsManuallyEdited = true;
+      const val = parseInt(document.getElementById('modalAddMins').value, 10);
+      syncModalPresetChips([15, 20, 30, 45].includes(val) ? val : 'custom');
+    });
+    loadWebTimerState();
+    renderAllPriorityViews(cachedPriorities);
     renderGamification({
       level: {{ level|default:1 }},
+      xp: {{ xp|default:0 }},
       xp_progress: {{ xp_progress|default:0 }},
+      rank: '{{ rank|default:"Focus Novice"|escapejs }}',
+      has_first_focus: {{ has_first_focus|yesno:"true,false" }},
+      has_priority_pro: {{ has_priority_pro|yesno:"true,false" }},
       has_zen_master: {{ has_zen_master|yesno:"true,false" }},
       has_deep_worker: {{ has_deep_worker|yesno:"true,false" }},
       has_iron_will: {{ has_iron_will|yesno:"true,false" }}

@@ -11,7 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.mail import send_mail
 from django.core.validators import EmailValidator, ValidationError
-from django.db.models import Sum, Max
+from django.db.models import Sum, Max, Case, When, Value, IntegerField
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from django.utils import timezone
@@ -22,6 +22,11 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
+from .gamification import (
+    compute_streak_and_grove,
+    get_rank_title,
+    recalculate_user_gamification,
+)
 from .models import (
     UsageLog,
     UserSettings,
@@ -30,6 +35,9 @@ from .models import (
     SiteLimit,
     CategoryOverride,
     FocusSession,
+    DailyPriority,
+    DEFAULT_GLOBAL_LIMIT_MINUTES,
+    get_default_limit_for_domain,
     classify_domain,
     clean_domain,
     CATEGORY_PRODUCTIVE,
@@ -47,6 +55,7 @@ from .serializers import (
     SiteLimitSerializer,
     CategoryOverrideSerializer,
     FocusSessionSerializer,
+    DailyPrioritySerializer,
     apply_persona_defaults
 )
 
@@ -65,6 +74,19 @@ def landing_page(request):
         from urllib.parse import urlencode
         return redirect(f"/auth/?{urlencode({'next': request.GET['next']})}")
     return render(request, 'landing.html')
+
+
+def privacy_page(request):
+    """Serves the public Driftless Privacy Policy (/privacy and /privacy/) for Google OAuth compliance."""
+    support_email = (
+        getattr(settings, 'SUPPORT_EMAIL', '')
+        or getattr(settings, 'EMAIL_HOST_USER', '')
+        or os.environ.get('SUPPORT_EMAIL', '')
+        or 'aadipandeyb102@gmail.com'
+    )
+    return render(request, 'privacy.html', {
+        'support_email': support_email,
+    })
 
 
 def auth_page(request):
@@ -142,6 +164,8 @@ def onboarding_submit_view(request):
         'redirect_url': '/dashboard/',
         'name': display_name,
         'persona': persona,
+        'onboarding_completed': True,
+        'is_onboarded': True,
     }, status=status.HTTP_200_OK)
 
 
@@ -152,19 +176,22 @@ def dashboard_page(request):
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if not profile.onboarding_completed:
         return redirect('/onboarding/')
-    xp_progress = profile.xp % 100
+    gamif = recalculate_user_gamification(request.user)
     display_name = (request.user.get_full_name() or request.user.first_name or request.user.username).strip()
     return render(request, 'dashboard.html', {
         'api_token': token.key,
         'username': request.user.username,
         'display_name': display_name,
         'persona': profile.persona,
-        'level': profile.level,
-        'xp': profile.xp,
-        'xp_progress': xp_progress,
-        'has_zen_master': profile.has_zen_master,
-        'has_deep_worker': profile.has_deep_worker,
-        'has_iron_will': profile.has_iron_will,
+        'level': gamif['level'],
+        'xp': gamif['xp'],
+        'xp_progress': gamif['xp_progress'],
+        'rank': gamif['rank'],
+        'has_first_focus': gamif['has_first_focus'],
+        'has_priority_pro': gamif['has_priority_pro'],
+        'has_zen_master': gamif['has_zen_master'],
+        'has_deep_worker': gamif['has_deep_worker'],
+        'has_iron_will': gamif['has_iron_will'],
     })
 
 
@@ -281,6 +308,7 @@ def google_auth_view(request):
         'username': user.username,
         'name': display_name,
         'onboarding_completed': profile.onboarding_completed,
+        'is_onboarded': profile.onboarding_completed,
         'sub': sub,
         'redirect': redirect_url,
         'redirect_url': redirect_url,
@@ -321,6 +349,7 @@ def register_view(request):
             'username': user.username,
             'is_verified': True,
             'onboarding_completed': False,
+            'is_onboarded': False,
             'redirect': '/onboarding/',
             'redirect_url': '/onboarding/',
         }, status=status.HTTP_201_CREATED)
@@ -380,6 +409,7 @@ def login_view(request):
         'token': token.key,
         'username': user.username,
         'onboarding_completed': profile.onboarding_completed,
+        'is_onboarded': profile.onboarding_completed,
         'redirect': redirect_url,
         'redirect_url': redirect_url,
     })
@@ -448,10 +478,68 @@ def usage_log_view(request):
         else:
             updated_count += 1
 
+    settings_obj, _ = UserSettings.objects.get_or_create(user=request.user)
+    settings_obj.last_extension_sync = timezone.now()
+    settings_obj.save(update_fields=['last_extension_sync'])
+    recalculate_user_gamification(request.user)
+
     return Response(
         {'created': created_count, 'updated': updated_count},
         status=status.HTTP_200_OK
     )
+
+
+def _priority_rank_annotation():
+    return Case(
+        When(priority='high', then=Value(0)),
+        When(priority='medium', then=Value(1)),
+        default=Value(2),
+        output_field=IntegerField(),
+    )
+
+
+def _priorities_payload(user, target_date=None, gamif=None):
+    target_date = target_date or timezone.localdate()
+    today_qs = (
+        DailyPriority.objects
+        .filter(user=user, date=target_date)
+        .annotate(priority_order=_priority_rank_annotation())
+        .order_by('is_completed', 'priority_order', '-created_at')
+    )
+    items = DailyPrioritySerializer(today_qs, many=True).data
+    today_total = len(items)
+    today_completed = sum(1 for it in items if it['is_completed'])
+    all_time_total = DailyPriority.objects.filter(user=user).count()
+    all_time_completed = DailyPriority.objects.filter(user=user, is_completed=True).count()
+
+    # Recent past days summary (preserving historical stats cleanly)
+    past_qs = (
+        DailyPriority.objects
+        .filter(user=user, date__lt=target_date)
+        .values('date')
+        .annotate(
+            total_tasks=Sum(Value(1)),
+            completed_tasks=Sum(Case(When(is_completed=True, then=Value(1)), default=Value(0), output_field=IntegerField())),
+        )
+        .order_by('-date')[:7]
+    )
+    past_days = [{
+        'date': row['date'].isoformat(),
+        'formatted_date': row['date'].strftime('%b %d'),
+        'total_tasks': row['total_tasks'],
+        'completed_tasks': row['completed_tasks'],
+    } for row in past_qs]
+
+    return {
+        'date': target_date.isoformat(),
+        'items': items,
+        'today_total': today_total,
+        'today_completed': today_completed,
+        'all_time_total': all_time_total,
+        'all_time_completed': all_time_completed,
+        'past_days': past_days,
+        **({'gamification': gamif} if gamif is not None else {}),
+    }
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -463,17 +551,22 @@ def usage_log_view(request):
 def summary_view(request):
     """
     GET /api/summary/
-    Unified payload providing stats, weekly/daily breakdowns, focus efficiency,
-    site limits, focus sessions, and user settings.
+    Unified payload providing real user stats, weekly/daily breakdowns, focus efficiency,
+    site limits, focus sessions, daily priorities, gamification, and settings.
     """
-    today    = datetime.date.today()
+    today    = timezone.localdate()
     week_ago = today - datetime.timedelta(days=6)
 
     user_logs = UsageLog.objects.filter(user=request.user)
     settings_obj, _ = UserSettings.objects.get_or_create(user=request.user)
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
-    profile.seed_demo_gamification()
-    xp_progress = 80 if (profile.level == 5 and profile.xp == 80) else (profile.xp % 100)
+
+    if (
+        request.GET.get('source') == 'extension'
+        or request.headers.get('X-Driftless-Client') == 'extension'
+    ):
+        settings_obj.last_extension_sync = timezone.now()
+        settings_obj.save(update_fields=['last_extension_sync'])
 
     # Auto-populate recommended site lists from user persona if unseeded
     has_blocked = bool(settings_obj.blocked_sites and settings_obj.blocked_sites.strip())
@@ -560,70 +653,19 @@ def summary_view(request):
     else:
         focus_efficiency = 0
 
-    # ── Strict Streak Calculation ─────────────────────────────────────────────
-    # A day counts towards streak ONLY if no site exceeded its limit.
-    limits_dict = {
-        l.domain: l.daily_limit_minutes * 60
-        for l in SiteLimit.objects.filter(user=request.user, enabled=True)
-    }
-    global_limit_sec = settings_obj.daily_limit_minutes * 60
-
-    streak = 0
-    check_date = today - datetime.timedelta(days=1)
-    
-    while True:
-        day_logs = user_logs.filter(date=check_date)
-        if not day_logs.exists():
-            break
-
-        day_failed = False
-        for log in day_logs:
-            cat = classify_domain(log.website_url, user=request.user)
-            site_limit = limits_dict.get(log.website_url, None)
-            if site_limit is not None and log.time_spent_seconds > site_limit:
-                day_failed = True
-                break
-            elif site_limit is None and cat == CATEGORY_DISTRACTING:
-                if log.time_spent_seconds > global_limit_sec:
-                    day_failed = True
-                    break
-
-        if day_failed:
-            break
-        else:
-            streak += 1
-            check_date -= datetime.timedelta(days=1)
-
-    # Check today's status
-    today_logs = user_logs.filter(date=today)
-    today_exceeded = False
-    if today_logs.exists():
-        for log in today_logs:
-            cat = classify_domain(log.website_url, user=request.user)
-            site_limit = limits_dict.get(log.website_url, None)
-            if site_limit is not None and log.time_spent_seconds > site_limit:
-                today_exceeded = True
-                break
-            elif site_limit is None and cat == CATEGORY_DISTRACTING:
-                if log.time_spent_seconds > global_limit_sec:
-                    today_exceeded = True
-                    break
-        if not today_exceeded and today_total > 0:
-            streak += 1
-
-    # Keep UserSettings streak in sync
-    settings_obj.streak_days = streak
-    settings_obj.save(update_fields=['streak_days'])
+    # ── Strict Streak & 30-Day Green Grove (via shared helper) ────────────────
+    discipline = compute_streak_and_grove(request.user, settings_obj=settings_obj, today=today)
+    streak = discipline['streak']
+    grove_days = discipline['grove_days']
+    total_trees_grown = discipline['total_trees_grown']
 
     # ── Per-Site Distraction Tracker ──────────────────────────────────────────
-    # Combines daily usage with configured SiteLimit models and blocked_sites list
     site_limits = {
         sl.domain: sl
         for sl in SiteLimit.objects.filter(user=request.user)
     }
 
     blocked_domains = [clean_domain(s) for s in re.split(r'[\r\n,]+', settings_obj.blocked_sites) if clean_domain(s)]
-    # All distracting domains to track
     all_distracting = list(dict.fromkeys(blocked_domains + list(site_limits.keys())))
 
     distractions = []
@@ -631,7 +673,12 @@ def summary_view(request):
         sl = site_limits.get(domain)
         used_secs = next((r['total_seconds'] for r in daily if r['website_url'] == domain), 0)
         used_mins = used_secs // 60
-        limit_mins = sl.daily_limit_minutes if sl else settings_obj.daily_limit_minutes
+        if sl:
+            limit_mins = sl.daily_limit_minutes
+        elif settings_obj.daily_limit_minutes and settings_obj.daily_limit_minutes != DEFAULT_GLOBAL_LIMIT_MINUTES:
+            limit_mins = settings_obj.daily_limit_minutes
+        else:
+            limit_mins = get_default_limit_for_domain(domain, fallback=DEFAULT_GLOBAL_LIMIT_MINUTES)
         pct = min(round((used_mins / max(limit_mins, 1)) * 100), 100)
         distractions.append({
             'website_url':   domain,
@@ -643,11 +690,13 @@ def summary_view(request):
             'limit_id':      sl.id if sl else None,
         })
 
-    # Also include any unlisted distracting sites that had usage today
     for entry in daily:
         if entry['website_url'] not in all_distracting and entry['category'] == CATEGORY_DISTRACTING:
             used_mins = entry['total_seconds'] // 60
-            limit_mins = settings_obj.daily_limit_minutes
+            if settings_obj.daily_limit_minutes and settings_obj.daily_limit_minutes != DEFAULT_GLOBAL_LIMIT_MINUTES:
+                limit_mins = settings_obj.daily_limit_minutes
+            else:
+                limit_mins = get_default_limit_for_domain(entry['website_url'], fallback=DEFAULT_GLOBAL_LIMIT_MINUTES)
             pct = min(round((used_mins / max(limit_mins, 1)) * 100), 100)
             distractions.append({
                 'website_url':   entry['website_url'],
@@ -660,100 +709,24 @@ def summary_view(request):
             })
 
     # ── Focus Sessions Summary ────────────────────────────────────────────────
-    today_sessions = FocusSession.objects.filter(
-        user=request.user,
-        started_at__date=today,
-        completed=True
-    )
+    all_completed_sessions = FocusSession.objects.filter(user=request.user, completed=True)
+    total_sessions_count = all_completed_sessions.count()
+    today_sessions = all_completed_sessions.filter(started_at__date=today)
     today_sessions_count = today_sessions.count()
     longest_session = (
-        FocusSession.objects.filter(user=request.user, completed=True)
-        .aggregate(Max('duration_minutes'))['duration_minutes__max'] or 0
+        all_completed_sessions.aggregate(Max('duration_minutes'))['duration_minutes__max'] or 0
     )
 
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-
-    # Count days of data for smart insights (hiding fake insights if < 2 days)
     data_days_count = user_logs.values('date').distinct().count()
+    extension_connected = bool(settings_obj.last_extension_sync or data_days_count > 0)
 
-    # ── Green Grove (Last 30 Days) ───────────────────────────────────────────
-    # Forest-style visual showing progress as a grove of trees:
-    # - grown tree = successful day (using the exact same strict streak rules)
-    # - withered tree = user exceeded a limit that day
-    # - empty spot = no browsing data logged / future day
-    grove_start_date = today - datetime.timedelta(days=29)
-    grove_logs_qs = (
-        user_logs
-        .filter(date__gte=grove_start_date, date__lte=today)
-        .values('date', 'website_url', 'time_spent_seconds')
+    # Dynamic real-action gamification (strictly Level 1 / 0 XP / all badges locked for new accounts)
+    gamif = recalculate_user_gamification(
+        request.user,
+        streak_override=streak,
+        total_grown_override=total_trees_grown,
     )
-    grove_logs_by_date = {}
-    for row in grove_logs_qs:
-        d_str = row['date'].isoformat()
-        if d_str not in grove_logs_by_date:
-            grove_logs_by_date[d_str] = []
-        grove_logs_by_date[d_str].append(row)
-
-    grove_days = []
-    total_trees_grown = 0
-
-    for i in range(29, -1, -1):
-        d_obj = today - datetime.timedelta(days=i)
-        d_str = d_obj.isoformat()
-        day_logs = grove_logs_by_date.get(d_str, [])
-
-        if not day_logs:
-            grove_days.append({
-                'date': d_str,
-                'status': 'empty',
-                'day_name': d_obj.strftime('%a'),
-                'day_num': d_obj.day,
-                'formatted_date': d_obj.strftime('%b %d'),
-                'total_seconds': 0,
-            })
-        else:
-            day_exceeded = False
-            day_total_sec = 0
-            for log in day_logs:
-                day_total_sec += log['time_spent_seconds']
-                cat = classify_domain(log['website_url'], user=request.user)
-                site_limit = limits_dict.get(log['website_url'], None)
-                if site_limit is not None and log['time_spent_seconds'] > site_limit:
-                    day_exceeded = True
-                    break
-                elif site_limit is None and cat == CATEGORY_DISTRACTING:
-                    if log['time_spent_seconds'] > global_limit_sec:
-                        day_exceeded = True
-                        break
-
-            if not day_exceeded and day_total_sec > 0:
-                grove_days.append({
-                    'date': d_str,
-                    'status': 'grown',
-                    'day_name': d_obj.strftime('%a'),
-                    'day_num': d_obj.day,
-                    'formatted_date': d_obj.strftime('%b %d'),
-                    'total_seconds': day_total_sec,
-                })
-                total_trees_grown += 1
-            elif day_exceeded:
-                grove_days.append({
-                    'date': d_str,
-                    'status': 'withered',
-                    'day_name': d_obj.strftime('%a'),
-                    'day_num': d_obj.day,
-                    'formatted_date': d_obj.strftime('%b %d'),
-                    'total_seconds': day_total_sec,
-                })
-            else:
-                grove_days.append({
-                    'date': d_str,
-                    'status': 'empty',
-                    'day_name': d_obj.strftime('%a'),
-                    'day_num': d_obj.day,
-                    'formatted_date': d_obj.strftime('%b %d'),
-                    'total_seconds': day_total_sec,
-                })
+    priorities_data = _priorities_payload(request.user, target_date=today, gamif=gamif)
 
     return Response({
         'weekly': weekly,
@@ -769,8 +742,11 @@ def summary_view(request):
             'top_site':                  top_site,
             'streak':                    streak,
             'today_sessions_count':      today_sessions_count,
+            'total_sessions_count':      total_sessions_count,
             'longest_session_minutes':   longest_session,
             'data_days_count':           data_days_count,
+            'extension_connected':       extension_connected,
+            'last_extension_sync':       settings_obj.last_extension_sync.isoformat() if settings_obj.last_extension_sync else None,
         },
         'grove': {
             'days':           grove_days,
@@ -778,6 +754,7 @@ def summary_view(request):
             'current_streak': streak,
         },
         'distractions': distractions,
+        'priorities':   priorities_data,
         'settings': {
             'focus_mode_active':     settings_obj.focus_mode_active,
             'daily_limit_minutes':   settings_obj.daily_limit_minutes,
@@ -789,18 +766,26 @@ def summary_view(request):
             'schedule_enabled':      settings_obj.schedule_enabled,
             'schedule_start':        settings_obj.schedule_start,
             'schedule_end':          settings_obj.schedule_end,
+            'extension_connected':   extension_connected,
+            'last_extension_sync':   settings_obj.last_extension_sync.isoformat() if settings_obj.last_extension_sync else None,
         },
         'user': {
             'username': request.user.username,
             'name': (request.user.get_full_name() or request.user.first_name or request.user.username),
             'persona':  profile.persona,
             'onboarding_completed': profile.onboarding_completed,
-            'level': profile.level,
-            'xp': profile.xp,
-            'xp_progress': xp_progress,
-            'has_zen_master': profile.has_zen_master,
-            'has_deep_worker': profile.has_deep_worker,
-            'has_iron_will': profile.has_iron_will,
+            'is_onboarded': profile.onboarding_completed,
+            'level': gamif['level'],
+            'xp': gamif['xp'],
+            'xp_progress': gamif['xp_progress'],
+            'xp_to_next_level': gamif['xp_to_next_level'],
+            'rank': gamif['rank'],
+            'has_first_focus': gamif['has_first_focus'],
+            'has_priority_pro': gamif['has_priority_pro'],
+            'has_zen_master': gamif['has_zen_master'],
+            'has_deep_worker': gamif['has_deep_worker'],
+            'has_iron_will': gamif['has_iron_will'],
+            'badges': gamif['badges'],
         }
     })
 
@@ -867,7 +852,17 @@ def limits_list_create_view(request):
     if not domain:
         return Response({'error': 'Domain is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    limit_minutes = int(request.data.get('daily_limit_minutes', 30))
+    raw_mins = request.data.get('daily_limit_minutes')
+    if raw_mins in (None, ''):
+        limit_minutes = get_default_limit_for_domain(domain, fallback=DEFAULT_GLOBAL_LIMIT_MINUTES)
+    else:
+        try:
+            limit_minutes = int(raw_mins)
+        except (TypeError, ValueError):
+            return Response({'error': 'Limit must be an integer between 1 and 1440 minutes.'}, status=status.HTTP_400_BAD_REQUEST)
+        if limit_minutes < 1 or limit_minutes > 1440:
+            return Response({'error': 'Limit must be between 1 and 1440 minutes.'}, status=status.HTTP_400_BAD_REQUEST)
+
     enabled = request.data.get('enabled', True)
 
     obj, created = SiteLimit.objects.update_or_create(
@@ -972,21 +967,122 @@ def categories_detail_view(request, pk):
 def sessions_view(request):
     """
     GET  /api/sessions/ — return recent focus sessions
-    POST /api/sessions/ — log completed focus session { duration_minutes: 25 }
+    POST /api/sessions/ — log completed focus session { duration_minutes: 25 } and update XP/badges
     """
     if request.method == 'GET':
         sessions = FocusSession.objects.filter(user=request.user)[:10]
         serializer = FocusSessionSerializer(sessions, many=True)
         return Response(serializer.data)
 
-    duration = int(request.data.get('duration_minutes', 25))
+    try:
+        duration = int(request.data.get('duration_minutes', 25))
+    except (TypeError, ValueError):
+        return Response({'error': 'duration_minutes must be a valid integer.'}, status=status.HTTP_400_BAD_REQUEST)
+    if duration < 1 or duration > 360:
+        return Response({'error': 'duration_minutes must be between 1 and 360 minutes.'}, status=status.HTTP_400_BAD_REQUEST)
+
     session = FocusSession.objects.create(
         user=request.user,
         duration_minutes=duration,
         completed=True
     )
+    gamif = recalculate_user_gamification(request.user)
     serializer = FocusSessionSerializer(session)
-    return Response(serializer.data, status=status.HTTP_201_CREATED)
+    data = dict(serializer.data)
+    data['gamification'] = gamif
+    return Response(data, status=status.HTTP_201_CREATED)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DAILY PRIORITIES API (DB-persisted, user + date scoped)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def priorities_list_create_view(request):
+    """
+    GET  /api/priorities/?date=YYYY-MM-DD — return priorities for user + date & past completion stats
+    POST /api/priorities/ — create a new priority item for user + date
+    """
+    raw_date = (request.GET.get('date') or (request.data.get('date') if request.method == 'POST' else '') or '').strip()
+    if raw_date:
+        try:
+            target_date = datetime.date.fromisoformat(raw_date)
+        except ValueError:
+            return Response({'error': 'Invalid date format (expected YYYY-MM-DD).'}, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        target_date = timezone.localdate()
+
+    if request.method == 'GET':
+        gamif = recalculate_user_gamification(request.user)
+        return Response(_priorities_payload(request.user, target_date=target_date, gamif=gamif))
+
+    payload = {
+        'title': request.data.get('title', ''),
+        'priority': (request.data.get('priority') or 'medium').strip().lower(),
+        'target_minutes': None if request.data.get('target_minutes') in (None, '') else request.data.get('target_minutes'),
+        'category': request.data.get('category', '') or '',
+        'date': target_date,
+        'is_completed': bool(request.data.get('is_completed', False)),
+    }
+    serializer = DailyPrioritySerializer(data=payload)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    completed_at = timezone.now() if payload['is_completed'] else None
+    item = DailyPriority.objects.create(
+        user=request.user,
+        title=serializer.validated_data['title'],
+        priority=serializer.validated_data['priority'],
+        target_minutes=serializer.validated_data.get('target_minutes'),
+        category=serializer.validated_data.get('category', ''),
+        date=target_date,
+        is_completed=payload['is_completed'],
+        completed_at=completed_at,
+    )
+    gamif = recalculate_user_gamification(request.user)
+    resp = dict(DailyPrioritySerializer(item).data)
+    resp['gamification'] = gamif
+    return Response(resp, status=status.HTTP_201_CREATED)
+
+
+@api_view(['PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def priorities_detail_view(request, pk):
+    """
+    PATCH  /api/priorities/<pk>/ — edit fields or toggle is_completed, updating real XP/badges
+    DELETE /api/priorities/<pk>/ — delete user's priority item
+    """
+    try:
+        item = DailyPriority.objects.get(pk=pk, user=request.user)
+    except DailyPriority.DoesNotExist:
+        return Response({'error': 'Priority task not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == 'DELETE':
+        item.delete()
+        gamif = recalculate_user_gamification(request.user)
+        return Response({'detail': 'Deleted.', 'gamification': gamif}, status=status.HTTP_200_OK)
+
+    patch_data = dict(request.data)
+    if 'target_minutes' in patch_data and patch_data['target_minutes'] == '':
+        patch_data['target_minutes'] = None
+    if 'priority' in patch_data and isinstance(patch_data['priority'], str):
+        patch_data['priority'] = patch_data['priority'].strip().lower()
+
+    serializer = DailyPrioritySerializer(item, data=patch_data, partial=True)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    was_completed = item.is_completed
+    updated_item = serializer.save()
+    if 'is_completed' in patch_data and updated_item.is_completed != was_completed:
+        updated_item.completed_at = timezone.now() if updated_item.is_completed else None
+        updated_item.save(update_fields=['completed_at'])
+
+    gamif = recalculate_user_gamification(request.user)
+    resp = dict(DailyPrioritySerializer(updated_item).data)
+    resp['gamification'] = gamif
+    return Response(resp, status=status.HTTP_200_OK)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1002,11 +1098,12 @@ def data_export_view(request):
     limits = list(SiteLimit.objects.filter(user=user).values('domain', 'daily_limit_minutes', 'enabled'))
     categories = list(CategoryOverride.objects.filter(user=user).values('domain', 'category'))
     sessions = list(FocusSession.objects.filter(user=user).values('duration_minutes', 'started_at', 'completed'))
+    priorities = list(DailyPriority.objects.filter(user=user).values('title', 'priority', 'target_minutes', 'category', 'date', 'is_completed', 'completed_at'))
     
     settings_obj = getattr(user, 'settings', None)
     settings_data = {
         'focus_mode_active': settings_obj.focus_mode_active if settings_obj else False,
-        'daily_limit_minutes': settings_obj.daily_limit_minutes if settings_obj else 60,
+        'daily_limit_minutes': settings_obj.daily_limit_minutes if settings_obj else DEFAULT_GLOBAL_LIMIT_MINUTES,
         'streak_days': settings_obj.streak_days if settings_obj else 0,
         'schedule_enabled': settings_obj.schedule_enabled if settings_obj else False,
         'schedule_start': settings_obj.schedule_start if settings_obj else '20:00',
@@ -1021,6 +1118,7 @@ def data_export_view(request):
         'site_limits': limits,
         'category_overrides': categories,
         'focus_sessions': sessions,
+        'daily_priorities': priorities,
     }
     return JsonResponse(payload, json_dumps_params={'indent': 2})
 
@@ -1028,9 +1126,10 @@ def data_export_view(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def data_delete_view(request):
-    """POST /api/data/delete/ — purges user's usage logs and reset timers."""
+    """POST /api/data/delete/ — purges user's usage logs, focus sessions, and resets derived progress."""
     UsageLog.objects.filter(user=request.user).delete()
     FocusSession.objects.filter(user=request.user).delete()
+    recalculate_user_gamification(request.user)
     return Response({'detail': 'All browsing records and focus sessions have been erased.'})
 
 

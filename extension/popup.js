@@ -480,9 +480,12 @@ async function fetchWithRenderWake(url, options = {}, onWakeStatus = null) {
 
 async function validateAndPairToken(rawToken, onStatus = null) {
   const serverUrl = await getServerUrl();
-  const res = await fetchWithRenderWake(`${serverUrl}/api/summary/`, {
+  const res = await fetchWithRenderWake(`${serverUrl}/api/summary/?source=extension`, {
     method: 'GET',
-    headers: { 'Authorization': `Token ${rawToken}` }
+    headers: {
+      'Authorization': `Token ${rawToken}`,
+      'X-Driftless-Client': 'extension'
+    }
   }, onStatus);
 
   if (!res || res.status === 401 || res.status === 403) {
@@ -565,7 +568,7 @@ async function loadPopupState() {
   const server = data.serverUrl || DEFAULT_SERVER_URL;
   const streakDays = data.streakDays !== undefined ? data.streakDays : 0;
   const focusModeActive = !!data.focusModeActive;
-  const globalLimit = data.userTimeLimitMinutes || 60;
+  const globalLimit = data.userTimeLimitMinutes || 25;
   const siteTimes = data.siteTimes || {};
   const siteLimits = data.siteLimits || {};
 
@@ -775,6 +778,18 @@ function renderLastSynced(lastSyncedTime) {
 
 // ── Distracting Sites List ───────────────────────────────────────────────────
 
+function getDefaultDomainLimitMinutes(domain, globalFallback = 25) {
+  if (globalFallback && globalFallback !== 25) return globalFallback;
+  const d = (domain || '').toLowerCase();
+  if (['youtube.com', 'youtu.be', 'netflix.com', 'primevideo.com', 'hotstar.com', 'twitch.tv', 'disneyplus.com', 'crunchyroll.com', 'hulu.com', 'vimeo.com'].includes(d)) {
+    return 30;
+  }
+  if (['instagram.com', 'facebook.com', 'x.com', 'twitter.com', 'reddit.com', 'tiktok.com', 'snapchat.com', 'threads.net', 'pinterest.com'].includes(d)) {
+    return 20;
+  }
+  return globalFallback || 25;
+}
+
 function renderDistractingSites(sites, siteTimes, siteLimits, globalLimit) {
   const container = document.getElementById('distractingSitesContainer') || document.getElementById('distractingListContainer');
   if (!container) return;
@@ -789,7 +804,7 @@ function renderDistractingSites(sites, siteTimes, siteLimits, globalLimit) {
     const seconds = siteTimes[domain] || 0;
     const customObj = siteLimits[domain];
     const isCustom = customObj && typeof customObj.daily_limit_minutes === 'number' && customObj.daily_limit_minutes > 0;
-    const limitMins = isCustom ? customObj.daily_limit_minutes : globalLimit;
+    const limitMins = isCustom ? customObj.daily_limit_minutes : getDefaultDomainLimitMinutes(domain, globalLimit);
     const limitSeconds = limitMins * 60;
 
     const pct = Math.min(Math.round((seconds / Math.max(limitSeconds, 1)) * 100), 100);
@@ -1020,7 +1035,7 @@ function openGlobalLimitModal() {
   chrome.storage.local.get(['userTimeLimitMinutes'], data => {
     const modal = document.getElementById('globalLimitModal');
     const input = document.getElementById('modalGlobalLimitInput');
-    if (input) input.value = data.userTimeLimitMinutes || 60;
+    if (input) input.value = data.userTimeLimitMinutes || 25;
     if (modal) modal.style.display = 'flex';
   });
 }
@@ -1038,7 +1053,7 @@ function startLiveTicker() {
     const {
       siteTimes = {},
       siteLimits = {},
-      userTimeLimitMinutes = 60,
+      userTimeLimitMinutes = 25,
       activeTrackingSession = {}
     } = await chrome.storage.local.get([
       'siteTimes', 'siteLimits', 'userTimeLimitMinutes', 'activeTrackingSession'
@@ -1062,7 +1077,7 @@ function startLiveTicker() {
 
       const customObj = siteLimits[domain];
       const isCustom = customObj && typeof customObj.daily_limit_minutes === 'number' && customObj.daily_limit_minutes > 0;
-      const limitMins = isCustom ? customObj.daily_limit_minutes : userTimeLimitMinutes;
+      const limitMins = isCustom ? customObj.daily_limit_minutes : getDefaultDomainLimitMinutes(domain, userTimeLimitMinutes);
       const limitSeconds = limitMins * 60;
 
       const pct = Math.min(Math.round((seconds / Math.max(limitSeconds, 1)) * 100), 100);
